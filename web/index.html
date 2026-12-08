@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,7 +18,10 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Mahmoud ElKafrawy's CV Web Application">
+  <meta name="description" content="Point of sale, parking, EV charging, attendance, bookings, shopping. 29 apps built for clients in Egypt and the Gulf since 2017, in Flutter and native Android.">
+
+  <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1526" media="(prefers-color-scheme: dark)">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -29,40 +32,42 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Mahmoud ElKafrawy CV</title>
+  <title>Mahmoud ElKafrawy — Senior Flutter Developer</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- Open Graph (Facebook, LinkedIn, WhatsApp) -->
-  <meta property="og:title" content="Mahmoud ElKafrawy" />
-  <meta property="og:description" content="Mahmoud ElKafrawy's CV Web Application" />
+  <meta property="og:title" content="Mahmoud ElKafrawy — Senior Flutter Developer" />
+  <meta property="og:description" content="Point of sale, parking, EV charging, attendance, bookings, shopping. 29 apps built for clients in Egypt and the Gulf since 2017, in Flutter and native Android." />
   <meta property="og:image" content="https://m-elkafrawy.web.app/preview.jpg" />
   <meta property="og:url" content="https://m-elkafrawy.web.app/" />
   <meta property="og:type" content="website" />
 
-  <!-- Splash shown while Flutter loads, styled like the header so the hand-off is seamless -->
+  <!-- Splash shown while Flutter loads, in the page colors so the hand-off is seamless -->
   <style>
-    html, body { margin: 0; height: 100%; background: #0F0F23; }
+    :root { --paper: #F5F7FA; --ink: #14213D; --line: #DCE1EA; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --paper: #0E1526; --ink: #E8ECF5; --line: #26314F; } }
+    html, body { margin: 0; height: 100%; background: var(--paper); }
     #splash {
       position: fixed; inset: 0; z-index: 9999;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-      background: linear-gradient(135deg, #0F0F23 0%, #1A1A3E 30%, #2D1B69 70%, #6366F1 100%);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      transition: opacity 400ms ease;
+      background: var(--paper); color: var(--ink);
+      font: 600 17px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 300ms ease;
     }
     #splash.hidden { opacity: 0; pointer-events: none; }
     #splash .ring {
-      width: 44px; height: 44px; border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.15); border-top-color: #fff;
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 3px solid var(--line); border-top-color: var(--ink);
       animation: spin 0.9s linear infinite;
     }
-    #splash .name { color: rgba(255, 255, 255, 0.85); font-size: 15px; letter-spacing: 2px; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #splash .ring { animation: none; } }
   </style>
 </head>
 <body>
   <div id="splash">
     <div class="ring"></div>
-    <div class="name">MAHMOUD ELKAFRAWY</div>
+    <div class="name">Mahmoud ElKafrawy</div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {

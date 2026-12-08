@@ -1,0 +1,259 @@
+import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
+import '../config/profile.dart';
+import '../providers/theme_provider.dart';
+import '../theme/app_theme.dart';
+import '../utils/launch.dart';
+import 'common.dart';
+import 'reveal.dart';
+
+/// Places on the home page that links can point to.
+enum SiteSection { work, experience, about, contact }
+
+/// Takes visitors to a section of the home page, from any page.
+class SiteNavigator extends ChangeNotifier {
+  SiteSection? target;
+
+  /// Set when the visitor asks for something like an existing project.
+  String? projectName;
+
+  /// Whether the visitor came to the form to offer a job.
+  bool hiring = false;
+
+  void open(BuildContext context, SiteSection section, {String? projectName, bool hiring = false}) {
+    target = section;
+    this.hiring = hiring;
+    if (projectName != null) this.projectName = projectName;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    notifyListeners();
+  }
+}
+
+/// Navigation bar, scrolling body, footer and WhatsApp button shared by every page.
+class SiteScaffold extends StatefulWidget {
+  static const navHeight = 68.0;
+
+  final ScrollController? controller;
+
+  /// Shows how far down the page the visitor is, in this color.
+  final Color? progressColor;
+  final List<Widget> children;
+
+  const SiteScaffold({super.key, this.controller, this.progressColor, required this.children});
+
+  @override
+  State<SiteScaffold> createState() => _SiteScaffoldState();
+}
+
+class _SiteScaffoldState extends State<SiteScaffold> {
+  final ViewportSignal _signal = ViewportSignal();
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _signal.dispose();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollMetrics metrics, int depth) {
+    if (depth == 0 && metrics.axis == Axis.vertical) {
+      _progress.value = metrics.maxScrollExtent <= 0 ? 0 : (metrics.pixels / metrics.maxScrollExtent).clamp(0, 1);
+      _signal.ping();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progressColor = widget.progressColor;
+
+    return ListenableProvider.value(
+      value: _signal,
+      child: Scaffold(
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => openUrl(context, Profile.whatsappUrl('Hi ${Profile.name}, I found your website and have a project in mind.')),
+          tooltip: 'Chat on WhatsApp',
+          heroTag: null,
+          backgroundColor: AppTheme.whatsapp,
+          foregroundColor: Colors.white,
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const FaIcon(FontAwesomeIcons.whatsapp, size: 26),
+        ),
+        // Expanded, or the stack would only be as tall as the nav bar
+        body: SizedBox.expand(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: SiteScaffold.navHeight + MediaQuery.paddingOf(context).top,
+                // The metrics listener also catches content growing or shrinking without any scrolling
+                child: NotificationListener<ScrollMetricsNotification>(
+                  onNotification: (notification) => _onScroll(notification.metrics, notification.depth),
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (notification) => _onScroll(notification.metrics, notification.depth),
+                    child: SingleChildScrollView(
+                      controller: widget.controller,
+                      child: Column(children: [...widget.children, const _Footer()]),
+                    ),
+                  ),
+                ),
+              ),
+              const _NavBar(),
+              if (progressColor != null)
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: ValueListenableBuilder(
+                    valueListenable: _progress,
+                    builder: (context, progress, _) => FractionallySizedBox(
+                      widthFactor: progress,
+                      child: Container(height: 3, color: progressColor),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBar extends StatelessWidget {
+  const _NavBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isSmall = context.isSmall;
+    final navigator = context.read<SiteNavigator>();
+
+    Widget link(String label, SiteSection section) => TextButton(
+      onPressed: () => navigator.open(context, section),
+      style: ButtonStyle(
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 13)),
+        foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? colors.ink : colors.slate),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        textStyle: WidgetStatePropertyAll(sans(16, colors.slate, weight: FontWeight.w500)),
+      ),
+      child: Text(label),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.paper,
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Wrapped(
+          child: SizedBox(
+            height: SiteScaffold.navHeight - 1,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Text(
+                        Profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: display(isSmall ? 16 : 18.4, colors.ink, height: 1.6),
+                      ),
+                    ),
+                  ),
+                ),
+                if (!isSmall) ...[
+                  link('Work', SiteSection.work),
+                  link('Experience', SiteSection.experience),
+                  link('About', SiteSection.about),
+                  const SizedBox(width: 13),
+                ],
+                const _ThemeToggle(),
+                if (context.screenWidth > 360) ...[
+                  SizedBox(width: isSmall ? 10 : 26),
+                  FilledButton(
+                    onPressed: () => navigator.open(context, SiteSection.contact),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: EdgeInsets.symmetric(horizontal: isSmall ? 12 : 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      textStyle: sans(isSmall ? 13.6 : 14.7, colors.onButton, weight: FontWeight.w600),
+                    ),
+                    child: const Text('Start a project'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeToggle extends StatelessWidget {
+  const _ThemeToggle();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.isDark;
+    return IconButton(
+      onPressed: () => context.read<ThemeProvider>().setDark(!isDark),
+      tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+      style: IconButton.styleFrom(
+        fixedSize: const Size(40, 40),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: context.colors.line, width: 1.5),
+        ),
+      ),
+      icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: context.colors.ink),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final style = sans(14.7, colors.slate);
+
+    Widget link(String label, String url) => InkWell(
+      onTap: () => openUrl(context, url),
+      child: Text(label, style: style),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 30, bottom: 40),
+      child: Wrapped(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 24,
+          runSpacing: 12,
+          children: [
+            Text('© ${DateTime.now().year} ${Profile.name}, ${Profile.location}', style: style),
+            Wrap(
+              spacing: 20,
+              runSpacing: 8,
+              children: [
+                link('Email', Profile.emailUrl),
+                link('GitHub', Profile.githubUrl),
+                link('LinkedIn', Profile.linkedinUrl),
+                link('CV (PDF)', Profile.cvUrl),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

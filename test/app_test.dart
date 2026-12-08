@@ -1,0 +1,202 @@
+import 'package:cv_web_app/data/project_store.dart';
+import 'package:cv_web_app/models/lead.dart';
+import 'package:cv_web_app/models/project.dart';
+import 'package:cv_web_app/models/project_description.dart';
+import 'package:cv_web_app/models/projects_list.dart';
+import 'package:cv_web_app/models/work_experience_list.dart';
+import 'package:cv_web_app/site_app.dart';
+import 'package:cv_web_app/widgets/common.dart';
+import 'package:cv_web_app/widgets/header_section.dart';
+import 'package:cv_web_app/widgets/lead_form.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  Future<void> pumpApp(WidgetTester tester, Size size, {bool dark = false, LeadSender? sendLead}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'isDarkMode': dark});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      SiteApp(
+        prefs: prefs,
+        createStore: () => ProjectStore(Stream.value(const []), fallback: bundledProjects),
+        sendLead: sendLead ?? (_) async {},
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  // An overflowing layout throws, so building each size is the check
+  for (final size in const [Size(360, 740), Size(768, 1024), Size(1024, 768), Size(1440, 900)]) {
+    for (final dark in [false, true]) {
+      testWidgets('lays out at ${size.width.toInt()}px, dark: $dark', (tester) async {
+        await pumpApp(tester, size, dark: dark);
+        expect(find.text('Featured work'), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('theme toggle switches and saves the mode', (tester) async {
+    await pumpApp(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Switch to dark mode'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip('Switch to light mode'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getBool('isDarkMode'), isTrue);
+  });
+
+  Future<void> reveal(WidgetTester tester, Finder finder) async {
+    // Centered, so the nav bar doesn't cover it
+    Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await reveal(tester, finder);
+    await tester.tap(finder);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // Content on a newly opened page starts animating in only now
+    await tester.pump(const Duration(seconds: 2));
+  }
+
+  for (final size in const [Size(360, 740), Size(1440, 900)]) {
+    testWidgets('filters projects, opens the details page and goes back at ${size.width.toInt()}px', (tester) async {
+      await pumpApp(tester, size);
+      await tap(tester, find.widgetWithText(ChoicePill, 'TV & media'));
+      expect(find.text('Molk'), findsNothing);
+
+      await tap(tester, find.text('KoraGoal'));
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('For Fans'), findsOneWidget);
+
+      await tester.tap(find.text('All apps'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Overview'), findsNothing);
+    });
+  }
+
+  group('lead form', () {
+    Future<void> fill(WidgetTester tester, String label, String text) => tester.enterText(find.byKey(ValueKey(label)), text);
+
+    Future<void> fillAll(WidgetTester tester) async {
+      await fill(tester, 'Your name', ' Sara ');
+      await fill(tester, 'Email', 'sara@example.com');
+      await fill(tester, 'Tell me about it', 'A booking app for my clinic');
+    }
+
+    testWidgets('blocks invalid input', (tester) async {
+      var sent = 0;
+      await pumpApp(tester, const Size(1440, 900), sendLead: (_) async => sent++);
+      await tap(tester, find.text('Send request'));
+      expect(find.text('Enter your name'), findsOneWidget);
+      expect(sent, 0);
+    });
+
+    testWidgets('sends a trimmed request and confirms it', (tester) async {
+      LeadDraft? sent;
+      await pumpApp(tester, const Size(1440, 900), sendLead: (draft) async => sent = draft);
+      await fillAll(tester);
+      await tap(tester, find.text('Mobile app'));
+      await tap(tester, find.text('Send request'));
+      expect(sent!.toJson(), {'name': 'Sara', 'email': 'sara@example.com', 'message': 'A booking app for my clinic', 'need': 'Mobile app'});
+      expect(find.text('Request sent'), findsOneWidget);
+    });
+
+    testWidgets('keeps the text when sending fails', (tester) async {
+      await pumpApp(tester, const Size(1440, 900), sendLead: (_) async => throw Exception('offline'));
+      await fillAll(tester);
+      await tap(tester, find.text('Send request'));
+      expect(find.textContaining('wasn\'t sent'), findsOneWidget);
+      expect(find.text('A booking app for my clinic'), findsOneWidget);
+    });
+  });
+
+  test('bundled project ids are unique and survive saving', () {
+    expect({for (final project in bundledProjects) project.id}, hasLength(bundledProjects.length));
+    for (final project in bundledProjects) {
+      expect(projectCategories, contains(project.category), reason: project.name);
+      expect(Project.fromJson(project.id, project.toJson()).toJson(), project.toJson());
+    }
+  });
+
+  test('the store prefers online projects and falls back on errors', () async {
+    final online = bundledProjects.take(2).toList();
+    final store = ProjectStore(Stream.value(online), fallback: bundledProjects);
+    final broken = ProjectStore(Stream.error('denied'), fallback: bundledProjects);
+    await pumpEventQueue();
+    expect(store.projects, online);
+    expect(broken.projects, bundledProjects);
+  });
+
+  testWidgets('asking for a quote from a project page starts the message', (tester) async {
+    LeadDraft? sent;
+    await pumpApp(tester, const Size(1440, 900), sendLead: (draft) async => sent = draft);
+    await tap(tester, find.text('KoraGoal'));
+    await tap(tester, find.text('Request a quote'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('I saw "KoraGoal"'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('Your name')), 'Sara');
+    await tester.enterText(find.byKey(const ValueKey('Email')), 'sara@example.com');
+    await tap(tester, find.text('Send request'));
+    expect(sent!.projectName, 'KoraGoal');
+  });
+
+  testWidgets('"Hire me" sets the form up for a job offer and "Start a project" sets it back', (tester) async {
+    LeadDraft? sent;
+    await pumpApp(tester, const Size(1440, 900), sendLead: (draft) async => sent = draft);
+    final hero = find.byType(HeaderSection);
+    await tap(tester, find.text('Not sure yet'));
+    await tap(tester, find.descendant(of: hero, matching: find.text('Hire me')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Budget'), findsNothing);
+
+    await tap(tester, find.descendant(of: hero, matching: find.text('Start a project')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Budget'), findsOneWidget);
+
+    await tap(tester, find.descendant(of: hero, matching: find.text('Hire me')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byKey(const ValueKey('Tell me about it')), 'A senior Flutter role');
+    await tester.enterText(find.byKey(const ValueKey('Your name')), 'Sara');
+    await tester.enterText(find.byKey(const ValueKey('Email')), 'sara@example.com');
+    await tap(tester, find.text('Send request'));
+    expect(sent!.need, hiringNeed);
+    expect(sent!.budget, isNull);
+  });
+
+  test('project description is split into overview, groups and closing note', () {
+    final details = ProjectDescription.parse('What it does.\n\nFeatures:\n- Fast checkout\n- Offline\n\nCloses well.');
+    expect(details.overview, ['What it does.']);
+    expect(details.groups.single.title, 'Features');
+    expect(details.groups.single.items, ['Fast checkout', 'Offline']);
+    expect(details.outro, ['Closes well.']);
+  });
+
+  test('every bundled project has features to show', () {
+    for (final project in bundledProjects) {
+      expect(project.summary, isNotEmpty, reason: project.name);
+      expect(project.details.groups.expand((group) => group.items), isNotEmpty, reason: project.name);
+    }
+  });
+
+  test('icon letters and status come from the project', () {
+    Project find(String id) => bundledProjects.firstWhere((project) => project.id == id);
+    expect(find('birdeye-pos').initials, 'BP');
+    expect(find('souq-el-medical').initials, 'S');
+    expect(find('birdeye-pos').status, 'In progress');
+    expect(find('vpm-system').status, 'Live');
+    expect(find('tallam').status, 'Delivered');
+  });
+
+  test('tenure is computed from the period', () {
+    expect(workExperiences.firstWhere((role) => role.company == 'Kodepedia').tenure, '8 mos');
+    expect(workExperiences.first.isCurrent, isTrue);
+  });
+}

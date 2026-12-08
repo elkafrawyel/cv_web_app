@@ -1,4 +1,9 @@
 {
+  "firestore": {
+    "database": "(default)",
+    "location": "eur3",
+    "rules": "firestore.rules"
+  },
   "hosting": {
     "public": "build/web",
     "ignore": [
@@ -17,28 +22,43 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "m-elkafrawy",
-          "appId": "1:501196314988:android:ccb712534ca747d4bfbb49",
+          "projectId": "elkafrawy-portfolio",
+          "appId": "1:280149848478:android:4cfd0bbe9c81095ece668f",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "ios": {
         "default": {
-          "projectId": "m-elkafrawy",
-          "appId": "1:501196314988:ios:a55de217e88f2992bfbb49",
+          "projectId": "elkafrawy-portfolio",
+          "appId": "1:280149848478:ios:12171f5d781b40bece668f",
           "uploadDebugSymbols": false,
           "fileOutput": "ios/Runner/GoogleService-Info.plist"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "m-elkafrawy",
+          "projectId": "elkafrawy-portfolio",
           "configurations": {
-            "android": "1:501196314988:android:ccb712534ca747d4bfbb49",
-            "ios": "1:501196314988:ios:a55de217e88f2992bfbb49"
+            "android": "1:280149848478:android:4cfd0bbe9c81095ece668f",
+            "ios": "1:280149848478:ios:12171f5d781b40bece668f"
           }
         }
       }
     }
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8085
+    },
+    "hosting": {
+      "port": 5050
+    },
+    "ui": {
+      "port": 4040
+    },
+    "singleProjectMode": true
   }
 }

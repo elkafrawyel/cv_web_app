@@ -1,69 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Follows the device until the visitor picks a mode.
 class ThemeProvider extends ChangeNotifier {
-  bool _isDarkMode = false;
-  static const String _themePreferenceKey = 'isDarkMode';
+  static const String _preferenceKey = 'isDarkMode';
 
-  bool get isDarkMode => _isDarkMode;
+  final SharedPreferences _prefs;
+  bool? _isDark;
 
-  ThemeProvider() {
-    _loadThemePreference();
-  }
+  ThemeProvider(this._prefs) : _isDark = _prefs.getBool(_preferenceKey);
 
-  Future<void> _loadThemePreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    _isDarkMode = prefs.getBool(_themePreferenceKey) ?? false;
-    notifyListeners();
-  }
+  ThemeMode get mode => switch (_isDark) {
+    null => ThemeMode.system,
+    true => ThemeMode.dark,
+    false => ThemeMode.light,
+  };
 
-  Future<void> _saveThemePreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_themePreferenceKey, _isDarkMode);
-  }
-
-  ThemeData get lightTheme => ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6366F1),
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: const Color(0xFF6366F1),
-      secondary: const Color(0xFF8B5CF6),
-      surface: const Color(0xFFFAFAFA),
-    ),
-    useMaterial3: true,
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-  );
-
-  ThemeData get darkTheme => ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6366F1),
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: const Color(0xFF6366F1),
-      secondary: const Color(0xFF8B5CF6),
-      surface: const Color(0xFF1F2937),
-      surfaceContainerHighest: const Color(0xFF111827),
-    ),
-    useMaterial3: true,
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-  );
-
-  void toggleTheme() {
-    _isDarkMode = !_isDarkMode;
-    _saveThemePreference();
+  void setDark(bool isDark) {
+    _isDark = isDark;
+    _prefs.setBool(_preferenceKey, isDark);
     notifyListeners();
   }
 }

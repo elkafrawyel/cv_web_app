@@ -1,598 +1,242 @@
-import 'package:cv_web_app/models/projects_list.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
+import '../data/project_store.dart';
 import '../models/project.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
+import 'project_page.dart';
+import 'reveal.dart';
 
 class ProjectsSection extends StatefulWidget {
-  final GlobalKey sectionKey;
-  final Animation<double> projectsAnimation;
-
-  const ProjectsSection({
-    super.key,
-    required this.sectionKey,
-    required this.projectsAnimation,
-  });
+  const ProjectsSection({super.key});
 
   @override
   State<ProjectsSection> createState() => _ProjectsSectionState();
 }
 
 class _ProjectsSectionState extends State<ProjectsSection> {
-  int _displayedProjects = 6; // Start with 6 projects
-
-  List<Project> projects = jsonProjects
-      .map((element) => Project.fromJson(element))
-      .toList();
+  String? _category;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      key: widget.sectionKey,
-      padding: EdgeInsets.symmetric(
-        vertical: MediaQuery.of(context).size.width > 768 ? 100 : 60,
-        horizontal: MediaQuery.of(context).size.width > 768 ? 40 : 20,
-      ),
-      decoration: const BoxDecoration(color: Colors.white),
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Column(
-            children: [
-              Text(
-                'Featured Projects',
-                style: GoogleFonts.inter(
-                  fontSize: MediaQuery.of(context).size.width > 768 ? 48 : 32,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1F2937),
-                  letterSpacing: -1,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Some of the projects I\'ve worked on recently',
-                style: GoogleFonts.inter(
-                  fontSize: MediaQuery.of(context).size.width > 768 ? 18 : 16,
-                  color: const Color(0xFF6B7280),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(
-                height: MediaQuery.of(context).size.width > 768 ? 60 : 40,
-              ),
+    final projects = context.watch<ProjectStore>().projects;
+    final width = context.screenWidth;
+    final isSmall = context.isSmall;
+    final columns = width > 960
+        ? 3
+        : width > 640
+        ? 2
+        : 1;
 
-              FadeTransition(
-                opacity: widget.projectsAnimation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.3),
-                    end: Offset.zero,
-                  ).animate(widget.projectsAnimation),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final screenWidth = MediaQuery.of(context).size.width;
-                      int crossAxisCount = constraints.maxWidth > 1200
-                          ? 3
-                          : constraints.maxWidth > 800
-                          ? 2
-                          : 1;
+    final featured = [...?projects?.where((project) => project.featured)];
+    final more = [...?projects?.where((project) => !project.featured)];
+    final categories = {
+      ...projectCategories.where((category) => more.any((project) => project.category == category)),
+      // Categories typed into the database by hand
+      ...more.map((project) => project.category),
+    };
+    // The chosen category can disappear while the page is open
+    final category = categories.contains(_category) ? _category : null;
+    final shelf = category == null ? more : more.where((project) => project.category == category).toList();
 
-                      // Use Wrap for better flexibility instead of GridView
-                      return Wrap(
-                        spacing: screenWidth > 768 ? 30 : 20,
-                        runSpacing: screenWidth > 768 ? 30 : 20,
-                        children: List.generate(
-                          _displayedProjects.clamp(0, projects.length),
-                          (index) {
-                            final cardWidth = crossAxisCount == 1
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth -
-                                          ((crossAxisCount - 1) *
-                                              (screenWidth > 768 ? 30 : 20))) /
-                                      crossAxisCount;
-
-                            return Container(
-                              width: cardWidth,
-                              child: RepaintBoundary(
-                                child: AnimationConfiguration.staggeredGrid(
-                                  position: index,
-                                  duration: const Duration(milliseconds: 400),
-                                  columnCount: crossAxisCount,
-                                  child: FadeInAnimation(
-                                    child: ProjectCard(
-                                      project: projects[index],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-              // Show More button if there are more projects
-              if (_displayedProjects < projects.length) ...[
-                const SizedBox(height: 40),
-                Center(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _displayedProjects = (_displayedProjects + 6).clamp(
-                          0,
-                          projects.length,
-                        );
-                      });
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 16,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      'Show More Projects (${projects.length - _displayedProjects} remaining)',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class ProjectCard extends StatefulWidget {
-  final Project project;
-
-  const ProjectCard({super.key, required this.project});
-
-  @override
-  State<ProjectCard> createState() => _ProjectCardState();
-}
-
-class _ProjectCardState extends State<ProjectCard> {
-  bool _isHovered = false;
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          // Reduced duration for snappier feel
-          transform: Matrix4.identity()..scale(_isHovered ? 1.01 : 1.0),
-          // Reduced scale for better performance
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(_isHovered ? 0.12 : 0.08),
-                blurRadius: _isHovered ? 25 : 20,
-                offset: Offset(0, _isHovered ? 12 : 8),
-              ),
-            ],
-            border: Border.all(color: Colors.grey.withOpacity(0.1)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Project icon section with gradient background
-              Container(
-                height: MediaQuery.of(context).size.width > 768 ? 120 : 100,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      widget.project.color.withOpacity(0.1),
-                      widget.project.color.withOpacity(0.05),
-                    ],
-                  ),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
-                  ),
-                ),
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: EdgeInsets.all(
-                      MediaQuery.of(context).size.width > 768 ? 20 : 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.project.color.withOpacity(
-                        _isHovered ? 0.2 : 0.1,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: FaIcon(
-                      widget.project.icon,
-                      size: MediaQuery.of(context).size.width > 768 ? 40 : 32,
-                      color: widget.project.color,
-                    ),
-                  ),
-                ),
-              ),
-
-              // Project details
-              Flexible(
-                child: Container(
-                  padding: EdgeInsets.all(
-                    MediaQuery.of(context).size.width > 768 ? 24 : 20,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Project header with status
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              widget.project.name,
-                              style: GoogleFonts.inter(
-                                fontSize:
-                                    MediaQuery.of(context).size.width > 768
-                                    ? 20
-                                    : 18,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1F2937),
-                                height: 1.2,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.project.status == 'Completed'
-                                  ? Colors.green.withOpacity(0.1)
-                                  : Colors.orange.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: widget.project.status == 'Completed'
-                                    ? Colors.green.withOpacity(0.3)
-                                    : Colors.orange.withOpacity(0.3),
-                              ),
-                            ),
-                            child: Text(
-                              widget.project.status,
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: widget.project.status == 'Completed'
-                                    ? Colors.green[700]
-                                    : Colors.orange[700],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(
-                        height: MediaQuery.of(context).size.width > 768
-                            ? 12
-                            : 10,
-                      ),
-
-                      // Description with Show More/Less functionality
-                      _buildDescription(),
-                      SizedBox(
-                        height: MediaQuery.of(context).size.width > 768
-                            ? 16
-                            : 12,
-                      ),
-
-                      // Tech stack
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Tech Stack',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF374151),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Tech stack badges with proper overflow handling
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.of(context).size.width > 768
-                              ? 80
-                              : 60,
-                        ),
-                        child: SingleChildScrollView(
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: widget.project.techStack
-                                .take(
-                                  MediaQuery.of(context).size.width > 768
-                                      ? 8
-                                      : 6,
-                                ) // Limit tech stack items
-                                .map(
-                                  (tech) => Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal:
-                                          MediaQuery.of(context).size.width >
-                                              768
-                                          ? 8
-                                          : 6,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: widget.project.color.withOpacity(
-                                        0.1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: widget.project.color.withOpacity(
-                                          0.2,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      tech,
-                                      style: GoogleFonts.inter(
-                                        fontSize:
-                                            MediaQuery.of(context).size.width >
-                                                768
-                                            ? 10
-                                            : 9,
-                                        fontWeight: FontWeight.w500,
-                                        color: widget.project.color,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ),
-
-                      // Action buttons
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20.0),
-                        child: Row(
-                          children: [
-                            if (widget.project.androidLiveUrl?.isNotEmpty ??
-                                false)
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _launchURL(widget.project.androidLiveUrl!),
-                                  icon: const FaIcon(
-                                    FontAwesomeIcons.android,
-                                    size: 14,
-                                  ),
-                                  label: Text(
-                                    'Android',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: widget.project.color,
-                                    side: BorderSide(
-                                      color: widget.project.color.withOpacity(
-                                        0.3,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(width: 10),
-                            // iOS Button
-                            if (widget.project.iosLiveUrl?.isNotEmpty ?? false)
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _launchURL(widget.project.iosLiveUrl!),
-                                  icon: const FaIcon(
-                                    FontAwesomeIcons.apple,
-                                    size: 14,
-                                  ),
-                                  label: Text(
-                                    'Ios',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: widget.project.color,
-                                    side: BorderSide(
-                                      color: widget.project.color.withOpacity(
-                                        0.3,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                            const SizedBox(width: 8),
-                            if (widget.project.githubUrl?.isNotEmpty ?? false)
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _launchURL(widget.project.githubUrl!),
-                                  icon: const FaIcon(
-                                    FontAwesomeIcons.github,
-                                    size: 14,
-                                  ),
-                                  label: Text(
-                                    'GitHub',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: widget.project.color,
-                                    side: BorderSide(
-                                      color: widget.project.color.withOpacity(
-                                        0.3,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDescription() {
-    final maxLines = MediaQuery.of(context).size.width > 768 ? 7 : 5;
-    final description = widget.project.description;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Create a TextPainter to measure the text
-        final textPainter = TextPainter(
-          text: TextSpan(
-            text: description,
-            style: GoogleFonts.inter(
-              fontSize: MediaQuery.of(context).size.width > 768 ? 14 : 13,
-              color: const Color(0xFF6B7280),
-              height: 1.5,
-            ),
-          ),
-          maxLines: maxLines,
-          textDirection: TextDirection.ltr,
-        );
-
-        textPainter.layout(maxWidth: constraints.maxWidth);
-        final isTextOverflowing = textPainter.didExceedMaxLines;
-
-        return Column(
+    return Padding(
+      padding: EdgeInsets.only(top: isSmall ? 72 : 96),
+      child: Wrapped(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              child: Text(
-                description,
-                style: GoogleFonts.inter(
-                  fontSize: MediaQuery.of(context).size.width > 768 ? 14 : 13,
-                  color: const Color(0xFF6B7280),
-                  height: 1.5,
-                ),
-                maxLines: _isExpanded ? null : maxLines,
-                overflow: _isExpanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
+            if (projects == null) ...[
+              const Heading('Featured work'),
+              const SizedBox(height: 400, child: Center(child: CircularProgressIndicator())),
+            ],
+            if (featured.isNotEmpty) ...[
+              const Reveal(child: Heading('Featured work')),
+              const SizedBox(height: 36),
+              EqualHeightGrid(
+                columns: columns,
+                children: [
+                  for (final (index, project) in featured.indexed)
+                    Reveal(key: ValueKey(project.id), order: index % columns, child: _FeaturedCard(project)),
+                ],
               ),
-            ),
+            ],
+            if (more.isNotEmpty) ...[
+              if (featured.isNotEmpty) SizedBox(height: isSmall ? 64 : 88),
+              Heading(featured.isEmpty ? 'Apps I\'ve built' : '${more.length} more app${more.length == 1 ? '' : 's'}'),
+              const SizedBox(height: 24),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final option in [null, ...categories])
+                    ChoicePill(label: option ?? 'All', selected: option == category, onTap: () => setState(() => _category = option)),
+                ],
+              ),
+              const SizedBox(height: 36),
+              ProjectShelf(shelf),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-            // Show More/Less button only if text overflows
-            if (isTextOverflowing) ...[
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _isExpanded = !_isExpanded;
-                  });
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+/// App-store style list of projects.
+class ProjectShelf extends StatelessWidget {
+  final List<Project> projects;
+
+  const ProjectShelf(this.projects, {super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = EqualHeightGrid.fit(constraints.maxWidth, minWidth: 260);
+      return EqualHeightGrid(
+        columns: context.isSmall ? 1 : columns,
+        gap: 20,
+        rowGap: 6,
+        children: [
+          for (final (index, project) in projects.indexed)
+            Reveal(key: ValueKey(project.id), order: index % columns, child: _ShelfItem(project)),
+        ],
+      );
+    },
+  );
+}
+
+class _ShelfItem extends StatelessWidget {
+  final Project project;
+
+  const _ShelfItem(this.project);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
+        hoverColor: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              AppIcon(project, size: 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      _isExpanded ? 'Show Less' : 'Show More',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: widget.project.color,
+                    Text(project.name, style: sans(16, colors.ink, weight: FontWeight.w600)),
+                    Text(project.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13.8, colors.slate, height: 1.4)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Large card in the app's own color.
+class _FeaturedCard extends StatelessWidget {
+  final Project project;
+
+  const _FeaturedCard(this.project);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final color = project.color;
+
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      radius: 24,
+      hoverBorder: color,
+      onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 10,
+            child: HoverBuilder(
+              builder: (context, hovered) => DecoratedBox(
+                decoration: BoxDecoration(
+                  color: mix(color, 0.16, colors.surface),
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.08),
+                    radius: 0.9,
+                    colors: [mix(color, 0.42, colors.surface), mix(color, 0.16, colors.surface)],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: AnimatedRotation(
+                        turns: hovered ? -3 / 360 : 0,
+                        duration: const Duration(milliseconds: 250),
+                        child: AnimatedScale(
+                          scale: hovered ? 1.06 : 1,
+                          duration: const Duration(milliseconds: 250),
+                          child: AppIcon(project, size: 104),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _isExpanded ? 0.5 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        Icons.keyboard_arrow_down,
-                        size: 16,
-                        color: widget.project.color,
+                    Positioned(
+                      left: 14,
+                      right: 14,
+                      bottom: 14,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (project.inProgress)
+                            const Pill(
+                              'In progress',
+                              size: 11.5,
+                              weight: FontWeight.w600,
+                              color: Color(0xFF92400E),
+                              background: Color(0xFFFEF3C7),
+                            ),
+                          for (final store in project.stores)
+                            Pill(
+                              store.label,
+                              size: 11.5,
+                              weight: FontWeight.w600,
+                              background: colors.surface,
+                              border: colors.line,
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ],
-        );
-      },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(project.category, style: sans(14, colors.slate)),
+                const SizedBox(height: 4),
+                Text(project.name, style: display(23, colors.ink, height: 1.3)),
+                const SizedBox(height: 6),
+                Text(project.summary, style: sans(16, colors.slate, height: 1.6)),
+                const SizedBox(height: 12),
+                Text(project.techStack.take(4).join(', '), style: sans(13.6, colors.slate)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
-  }
-
-  Future<void> _launchURL(String url) async {
-    final Uri uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
   }
 }

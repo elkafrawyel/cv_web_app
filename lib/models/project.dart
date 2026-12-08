@@ -1,116 +1,133 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../utils/color_utils.dart';
+import 'project_description.dart';
+
+/// In the order the filters show them.
+const projectCategories = ['Business tools', 'Maps & mobility', 'Shopping', 'Bookings', 'Learning', 'Health', 'TV & media', 'Other'];
+
+const projectPlatforms = ['Android & iOS', 'Android (native)', 'Android TV'];
 
 class Project {
+  /// Used in the page address, e.g. /work/birdeye-pos
+  final String id;
   final String name;
+  final String category;
+  final String platform;
+  final String summary;
+
+  /// See [ProjectDescription] for the format.
   final String description;
-  final String imageUrl;
-  final IconData icon;
-  final Color color;
-  final String? githubUrl;
-  final String? androidLiveUrl;
-  final String? iosLiveUrl;
+  final String colorHex;
+  final List<String> links;
   final List<String> techStack;
-  final String status;
+  final bool inProgress;
+
+  /// Shown as a large card and first on the phone.
+  final bool featured;
+
+  /// Hidden from the site when false.
+  final bool published;
+  final int order;
 
   Project({
+    required this.id,
     required this.name,
+    required this.category,
+    required this.platform,
+    required this.summary,
     required this.description,
-    required this.imageUrl,
-    required this.icon,
-    required this.color,
-    this.githubUrl,
-    this.androidLiveUrl,
-    this.iosLiveUrl,
-    required this.techStack,
-    required this.status,
+    required this.colorHex,
+    this.links = const [],
+    this.techStack = const [],
+    this.inProgress = false,
+    this.featured = false,
+    this.published = true,
+    this.order = 0,
   });
 
-  factory Project.fromJson(Map<String, dynamic> json) {
-    return Project(
-      name: json['name'] as String,
-      description: json['description'] as String,
-      imageUrl: json['imageUrl'] as String,
-      icon: _parseIconData(json['icon'] as String),
-      color: _parseColor(json['color'] as String),
-      githubUrl: json['githubUrl'] as String?,
-      androidLiveUrl: json['androidLiveUrl'] as String?,
-      iosLiveUrl: json['iosLiveUrl'] as String?,
-      techStack: List<String>.from(json['techStack'] as List),
-      status: json['status'] as String,
-    );
-  }
+  /// Tolerates missing fields, so one incomplete record can't take the whole list down.
+  factory Project.fromJson(String id, Map<String, dynamic> json) => Project(
+    id: id,
+    name: json['name'] as String? ?? 'Untitled',
+    category: json['category'] as String? ?? projectCategories.last,
+    platform: json['platform'] as String? ?? projectPlatforms.first,
+    summary: json['summary'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    colorHex: json['color'] as String? ?? '#2563EB',
+    links: List<String>.from(json['links'] as List? ?? const []),
+    techStack: List<String>.from(json['techStack'] as List? ?? const []),
+    inProgress: json['inProgress'] as bool? ?? false,
+    featured: json['featured'] as bool? ?? false,
+    published: json['published'] as bool? ?? true,
+    order: (json['order'] as num?)?.toInt() ?? 0,
+  );
 
-  // Helper function to parse FontAwesomeIcons
-  static IconData _parseIconData(String iconString) {
-    switch (iconString) {
-      case 'FontAwesomeIcons.gears':
-        return FontAwesomeIcons.gears;
-      case 'FontAwesomeIcons.bookOpen':
-        return FontAwesomeIcons.bookOpen;
-      case 'FontAwesomeIcons.bolt':
-        return FontAwesomeIcons.bolt;
-      case 'FontAwesomeIcons.graduationCap':
-        return FontAwesomeIcons.graduationCap;
-      case 'FontAwesomeIcons.userCheck':
-        return FontAwesomeIcons.userCheck;
-      case 'FontAwesomeIcons.palette':
-        return FontAwesomeIcons.palette;
-      case 'FontAwesomeIcons.stethoscope':
-        return FontAwesomeIcons.stethoscope;
-      case 'FontAwesomeIcons.hospital':
-        return FontAwesomeIcons.hospital;
-      case 'FontAwesomeIcons.utensils':
-        return FontAwesomeIcons.utensils;
-      case 'FontAwesomeIcons.gem':
-        return FontAwesomeIcons.gem;
-      case 'FontAwesomeIcons.building':
-        return FontAwesomeIcons.building;
-      case 'FontAwesomeIcons.water':
-        return FontAwesomeIcons.water;
-      case 'FontAwesomeIcons.handsHelping':
-        return FontAwesomeIcons.handsHelping;
-      case 'FontAwesomeIcons.futbol':
-        return FontAwesomeIcons.futbol;
-      case 'FontAwesomeIcons.cheese':
-        return FontAwesomeIcons.cheese;
-      case 'FontAwesomeIcons.server':
-        return FontAwesomeIcons.server;
-      case 'FontAwesomeIcons.music':
-        return FontAwesomeIcons.music;
-      case 'FontAwesomeIcons.house':
-        return FontAwesomeIcons.house;
-      case 'FontAwesomeIcons.box':
-        return FontAwesomeIcons.box;
-      case 'FontAwesomeIcons.spider':
-        return FontAwesomeIcons.spider;
-      case 'FontAwesomeIcons.shop':
-        return FontAwesomeIcons.shop;
-      case 'FontAwesomeIcons.store':
-        return FontAwesomeIcons.store;
-      case 'FontAwesomeIcons.cashRegister':
-        return FontAwesomeIcons.cashRegister;
-      case 'FontAwesomeIcons.bagShopping':
-        return FontAwesomeIcons.bagShopping;
-      case 'FontAwesomeIcons.calendarCheck':
-        return FontAwesomeIcons.calendarCheck;
-      case 'FontAwesomeIcons.child':
-        return FontAwesomeIcons.child;
-      case 'FontAwesomeIcons.comments':
-        return FontAwesomeIcons.comments;
-      case 'FontAwesomeIcons.dress':
-        return FontAwesomeIcons.shirt; // no dress icon in the free set
-      case 'FontAwesomeIcons.truck':
-        return FontAwesomeIcons.truck;
-      case 'FontAwesomeIcons.tv':
-        return FontAwesomeIcons.tv;
-      default:
-        return FontAwesomeIcons.question; // default icon
-    }
-  }
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'category': category,
+    'platform': platform,
+    'summary': summary,
+    'description': description,
+    'color': colorHex,
+    'links': links,
+    'techStack': techStack,
+    'inProgress': inProgress,
+    'featured': featured,
+    'published': published,
+    'order': order,
+  };
 
-  // Helper function to parse color from hex string
-  static Color _parseColor(String hexString) {
-    return Color(int.parse(hexString.substring(1), radix: 16));
+  late final Color color = parseHexColor(colorHex);
+
+  late final ProjectDescription details = ProjectDescription.parse(description);
+
+  late final List<ProjectLink> stores = links.map(ProjectLink.new).toList();
+
+  String get builtWith => techStack.contains('Flutter') ? 'Flutter' : (techStack.firstOrNull ?? platform);
+
+  bool get isLive => !inProgress && links.isNotEmpty;
+
+  String get status => inProgress ? 'In progress' : (isLive ? 'Live' : 'Delivered');
+
+  /// Letters for the app icon: "BirdEye POS" is BP, longer or single names use one letter.
+  String get initials {
+    final words = name.trim().split(RegExp(r'\s+'));
+    return (words.length == 2 ? words : words.take(1)).map((word) => word.characters.firstOrNull ?? '').join().toUpperCase();
   }
+}
+
+class ProjectLink {
+  final String url;
+
+  const ProjectLink(this.url);
+
+  (String, String, IconData) get _target => switch (Uri.tryParse(url)?.host) {
+    'play.google.com' => ('Google Play', 'Get it on', FontAwesomeIcons.googlePlay),
+    'apps.apple.com' => ('App Store', 'Download on the', FontAwesomeIcons.apple),
+    'appgallery.huawei.com' => ('AppGallery', 'Explore it on', FontAwesomeIcons.bagShopping),
+    'github.com' => ('GitHub', 'See the code on', FontAwesomeIcons.github),
+    _ => ('Website', 'Visit the', FontAwesomeIcons.globe),
+  };
+
+  String get label => _target.$1;
+
+  String get prompt => _target.$2;
+
+  IconData get icon => _target.$3;
+}
+
+/// "BirdEye POS" as "birdeye-pos". Falls back for names without Latin letters or digits.
+String slugify(String name) {
+  final slug = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+  return slug.isEmpty ? 'project' : slug;
+}
+
+/// [base], or the first of "base-2", "base-3"... that isn't in [taken].
+String uniqueSlug(String base, Set<String> taken) {
+  var slug = base;
+  for (var n = 2; taken.contains(slug); n++) {
+    slug = '$base-$n';
+  }
+  return slug;
 }

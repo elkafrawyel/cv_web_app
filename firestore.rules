@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Being signed in is not enough: anyone can create an account with the public API key.
+    // Add admins from the Firebase console as documents named after their user id.
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /projects/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /leads/{id} {
+      // Visitors can send a request but never read any back
+      allow create: if isValidLead(request.resource.data);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'contacted', 'closed'];
+    }
+
+    function isValidLead(lead) {
+      return lead.keys().hasOnly(['name', 'email', 'message', 'need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'status', 'createdAt'])
+        && lead.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt'])
+        && isText(lead.name, 1, 100)
+        && isText(lead.email, 5, 200)
+        && lead.email.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+        && isText(lead.message, 10, 4000)
+        && isText(lead.get('need', ''), 0, 60)
+        && isText(lead.get('budget', ''), 0, 60)
+        && isText(lead.get('timeline', ''), 0, 60)
+        && isText(lead.get('phone', ''), 0, 30)
+        && isText(lead.get('company', ''), 0, 120)
+        && isText(lead.get('projectName', ''), 0, 120)
+        && lead.status == 'new'
+        && lead.createdAt == request.time;
+    }
+  }
+}

@@ -1,123 +1,43 @@
-# CV Web App
+# Portfolio and dashboard
 
-A professional portfolio web application built with Flutter. This modern, responsive CV showcases personal information, skills, work experience, projects, and contact details with smooth animations and an elegant design.
+One Flutter codebase, two apps that share a Firebase backend:
 
-## Features
+- **Web**: the public portfolio. Shows projects and collects project and quote requests.
+- **Android and iOS**: the private dashboard. Manages those leads and the projects on the site.
 
-### Sections
-- **Header Section**: Hero section with personal introduction and call-to-action
-- **About Section**: Personal information and professional summary  
-- **Skills Section**: Technical skills with interactive animations
-- **Work Experience Section**: Professional timeline with detailed experience cards
-- **Projects Section**: Portfolio projects with expandable descriptions and tech stacks
-- **Contact Section**: Contact information and social links
+Needs Flutter 3.32 or later (`fvm use 3.32.7`).
 
-### UI/UX Features
-- **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-- **Floating Navigation**: Smooth scrolling navigation bar with section links
-- **Dark/Light Theme**: Theme toggle with animated transitions
-- **Animations**: Staggered animations, hover effects, and smooth transitions
-- **Performance Optimized**: Efficient rendering with RepaintBoundary widgets
+## Run locally
 
-## Technical Architecture
+Start the local Firebase emulators (auth, Firestore, and a console at http://127.0.0.1:4040):
 
-### Project Structure
-```
-lib/
-├── main.dart              # App entry point and main layout
-├── models/                # Data models
-│   ├── project.dart       # Project data model
-│   ├── projects_list.dart # Sample project data
-│   ├── work_experience.dart # Work experience data model
-│   └── work_experience_list.dart # Sample work experience data
-├── providers/             # State management
-│   └── theme_provider.dart # Theme state management
-├── utils/                 # Utility functions
-│   └── performance_utils.dart # Performance optimization utilities
-└── widgets/              # UI components
-    ├── about_section.dart
-    ├── contact_section.dart
-    ├── floating_nav_bar.dart
-    ├── header_section.dart
-    ├── loading_widgets.dart
-    ├── projects_section.dart
-    ├── skills_section.dart
-    └── work_experience_section.dart
+```sh
+firebase emulators:start --only auth,firestore --project demo-portfolio
 ```
 
-### Key Technologies
-- **Flutter**: Cross-platform UI framework
-- **Provider**: State management for theme switching
-- **Google Fonts**: Custom typography
-- **Font Awesome**: Professional icons
-- **URL Launcher**: External link handling
-- **Staggered Animations**: Enhanced user experience
+Then run either app against them:
 
-## Getting Started
-
-### Prerequisites
-- Flutter SDK (>= 3.0.0)
-- Dart SDK (>= 3.0.0)
-- Web browser for testing
-
-### Installation
-1. Clone the repository
-2. Install dependencies:
-   ```bash
-   flutter pub get
-   ```
-3. Run the application:
-   ```bash
-   flutter run -d chrome
-   ```
-
-### Building for Production
-```bash
-flutter build web
+```sh
+flutter run -d chrome --dart-define=USE_EMULATORS=true     # site
+flutter run -d <device> --dart-define=USE_EMULATORS=true   # dashboard
 ```
 
-## Customization
+Without `USE_EMULATORS` the apps use the live Firebase project.
 
-### Adding Work Experience
-Edit `lib/models/work_experience_list.dart` to add your professional experience:
+To sign in to the dashboard, add a user with an email and password in Authentication, then create an empty document
+`admins/{user id}` in Firestore. The dashboard shows the user id if the document is missing.
 
-```dart
-{
-  "company": "Your Company",
-  "position": "Your Position",
-  "duration": "Jan 2023 - Present",
-  "location": "Location",
-  "description": "Brief description...",
-  "responsibilities": [
-    "Key responsibility 1",
-    "Key responsibility 2"
-  ],
-  "technologies": ["Flutter", "Dart", "Firebase"],
-  "icon": "FontAwesomeIcons.code",
-  "color": "#6366F1",
-  "companyUrl": "https://company.com",
-  "employmentType": "Full-time"
-}
-```
+## Where things are
 
-### Adding Projects
-Edit `lib/models/projects_list.dart` to showcase your projects with similar JSON structure.
+| Path | Contents |
+| --- | --- |
+| `lib/config/profile.dart` | Name, page text, contact links |
+| `lib/models/projects_list.dart` | Built-in projects, shown until projects are added online |
+| `lib/models/work_experience_list.dart` | Work experience |
+| `lib/widgets/` | The site |
+| `lib/dashboard/` | The dashboard |
+| `lib/data/backend.dart` | All Firebase access |
+| `firestore.rules` | Who can read and write what |
 
-### Theming
-The app supports automatic dark/light theme switching. Customize themes in `lib/providers/theme_provider.dart`.
-
-## Performance Optimizations
-- RepaintBoundary widgets for efficient rendering
-- Throttled scroll listeners (60 FPS)
-- Lazy loading with "Show More" functionality
-- Optimized animations and transitions
-
-## Browser Compatibility
-- Chrome (recommended)
-- Firefox
-- Safari
-- Edge
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
+The live Firebase project is `elkafrawy-portfolio`. Being signed in is not enough to open the dashboard: the user must
+also be listed in `admins`.
