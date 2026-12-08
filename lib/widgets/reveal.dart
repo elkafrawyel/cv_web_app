@@ -79,7 +79,7 @@ class AmbientMotion extends StatefulWidget {
 }
 
 class _AmbientMotionState extends State<AmbientMotion> with SingleTickerProviderStateMixin {
-  // A whole number of every loop used on the page (6, 7, 14, 38 and 60 s), so restarting doesn't jump
+  // A whole number of every loop used on the page (6, 7, 14, 15, 19, 20, 21, 24, 28, 38 and 60 s), so restarting doesn't jump
   static const _period = 15960;
 
   late final AnimationController _controller = AnimationController(

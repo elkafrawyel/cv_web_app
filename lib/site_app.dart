@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +15,7 @@ import 'widgets/lead_form.dart';
 import 'widgets/project_page.dart';
 import 'widgets/projects_section.dart';
 import 'widgets/site_scaffold.dart';
+import 'widgets/welcome_popup.dart';
 
 /// The public portfolio.
 class SiteApp extends StatelessWidget {
@@ -72,15 +74,21 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final Map<SiteSection, GlobalKey> _keys = {for (final section in SiteSection.values) section: GlobalKey()};
   late final SiteNavigator _navigator = context.read<SiteNavigator>();
+  late final Timer _welcome;
 
   @override
   void initState() {
     super.initState();
     _navigator.addListener(_scrollToTarget);
+    // Lets the page show first. Skipped for visitors who opened a project link or already went somewhere.
+    _welcome = Timer(const Duration(milliseconds: 700), () {
+      if (_navigator.target == null && ModalRoute.of(context)!.isCurrent) WelcomePopup.show(context);
+    });
   }
 
   @override
   void dispose() {
+    _welcome.cancel();
     _navigator.removeListener(_scrollToTarget);
     super.dispose();
   }

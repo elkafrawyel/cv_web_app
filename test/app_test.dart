@@ -8,12 +8,13 @@ import 'package:cv_web_app/site_app.dart';
 import 'package:cv_web_app/widgets/common.dart';
 import 'package:cv_web_app/widgets/header_section.dart';
 import 'package:cv_web_app/widgets/lead_form.dart';
+import 'package:cv_web_app/widgets/welcome_popup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  Future<void> pumpApp(WidgetTester tester, Size size, {bool dark = false, LeadSender? sendLead}) async {
+  Future<void> pumpApp(WidgetTester tester, Size size, {bool dark = false, bool closeWelcome = true, LeadSender? sendLead}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -27,6 +28,15 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
+    // The popup's own animation
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    if (!closeWelcome) return;
+    await tester.tap(find.text('Just looking around'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byType(WelcomePopup), findsNothing);
   }
 
   // An overflowing layout throws, so building each size is the check
@@ -38,6 +48,33 @@ void main() {
       });
     }
   }
+
+  testWidgets('the welcome popup leads to the form', (tester) async {
+    await pumpApp(tester, const Size(390, 844), closeWelcome: false);
+    await tester.tap(find.descendant(of: find.byType(WelcomePopup), matching: find.text('Hire me')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WelcomePopup), findsNothing);
+    expect(find.text('Budget'), findsNothing);
+    expect(tester.getTopLeft(find.text('Tell me what you need')).dy, inInclusiveRange(0, 844));
+  });
+
+  testWidgets('project links open without the welcome popup', (tester) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = '/work/${bundledProjects.first.id}';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      SiteApp(
+        prefs: await SharedPreferences.getInstance(),
+        createStore: () => ProjectStore(Stream.value(const []), fallback: bundledProjects),
+        sendLead: (_) async {},
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WelcomePopup), findsNothing);
+  });
 
   testWidgets('theme toggle switches and saves the mode', (tester) async {
     await pumpApp(tester, const Size(1440, 900));

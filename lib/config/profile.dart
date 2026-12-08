@@ -4,6 +4,9 @@ abstract final class Profile {
   static const role = 'Senior Flutter Developer';
   static const experience = '$role with 8+ years of experience';
   static const greeting = 'Hi, I\'m Mahmoud. Welcome!';
+  static const welcome =
+      'Got an app in mind, or a seat to fill on your team? You\'re one message away. '
+      'Tell me about it and I\'ll reply, usually within a day.';
   static const headline = 'Your next app starts with a hello.';
   static const intro =
       'Bring me an idea and I\'ll build it, or bring me onto your team. Either way you get the developer behind '

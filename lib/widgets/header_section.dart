@@ -7,9 +7,11 @@ import '../data/project_store.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
+import 'moving_background.dart';
 import 'project_page.dart';
 import 'reveal.dart';
 import 'site_scaffold.dart';
+import 'welcome_popup.dart';
 
 class HeaderSection extends StatelessWidget {
   const HeaderSection({super.key});
@@ -20,29 +22,34 @@ class HeaderSection extends StatelessWidget {
 
     // Keeps the orbit rings and floating notes from spilling out of the section
     return ClipRect(
-      child: Padding(
-        padding: EdgeInsets.only(top: isSmall ? 40 : 72, bottom: isSmall ? 96 : 112),
-        child: Wrapped(
-          child: context.isWide
-              ? const Row(
-                  children: [
-                    Expanded(flex: 11, child: _HeroCopy()),
-                    SizedBox(width: 64),
-                    Expanded(
-                      flex: 9,
-                      child: Align(alignment: Alignment.centerRight, child: _Stage()),
+      child: Stack(
+        children: [
+          Positioned.fill(child: MovingBackground(fadeTo: context.colors.paper)),
+          Padding(
+            padding: EdgeInsets.only(top: isSmall ? 40 : 72, bottom: isSmall ? 96 : 112),
+            child: Wrapped(
+              child: context.isWide
+                  ? const Row(
+                      children: [
+                        Expanded(flex: 11, child: _HeroCopy()),
+                        SizedBox(width: 64),
+                        Expanded(
+                          flex: 9,
+                          child: Align(alignment: Alignment.centerRight, child: _Stage()),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _HeroCopy(),
+                        SizedBox(height: isSmall ? 44 : 56),
+                        const Center(child: _Stage()),
+                      ],
                     ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _HeroCopy(),
-                    SizedBox(height: isSmall ? 44 : 56),
-                    const Center(child: _Stage()),
-                  ],
-                ),
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -60,7 +67,23 @@ class _HeroCopy extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Reveal(child: _Welcome()),
+        Reveal(
+          child: Row(
+            children: [
+              const Hero(tag: WelcomePopup.portraitTag, child: Avatar(size: 76)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(Profile.name, style: sans(17, colors.ink, weight: FontWeight.w600)),
+                    Text(Profile.experience, style: sans(15.2, colors.slate)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         SizedBox(height: isSmall ? 22 : 34),
         Reveal(
           order: 1,
@@ -113,80 +136,6 @@ class _HeroCopy extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Mahmoud's photo greeting the visitor.
-class _Welcome extends StatelessWidget {
-  const _Welcome();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isSmall = context.isSmall;
-
-    return Row(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Avatar(size: isSmall ? 96 : 124),
-            const Positioned(right: -4, bottom: 0, child: _WavingHand()),
-          ],
-        ),
-        SizedBox(width: isSmall ? 14 : 20),
-        Flexible(
-          child: Container(
-            padding: isSmall
-                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
-                : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              // The sharp corner points at the photo, like a chat bubble
-              borderRadius: const BorderRadius.all(Radius.circular(20)).copyWith(bottomLeft: const Radius.circular(4)),
-              border: Border.all(color: colors.line),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(Profile.greeting, style: display(isSmall ? 19 : 23, colors.ink, height: 1.25)),
-                const SizedBox(height: 4),
-                Text(Profile.experience, style: sans(isSmall ? 14 : 15.2, colors.slate, height: 1.4)),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Waves a few times when the page opens, then rests.
-class _WavingHand extends StatelessWidget {
-  const _WavingHand();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 38,
-      height: 38,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFF9500),
-        shape: BoxShape.circle,
-        border: Border.all(color: context.colors.paper, width: 3),
-      ),
-      child: TweenAnimationBuilder(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 2800),
-        builder: (context, progress, child) => Transform.rotate(
-          angle: 0.45 * math.sin(progress * 10 * math.pi) * (1 - progress),
-          alignment: Alignment.bottomCenter,
-          child: child,
-        ),
-        child: const FaIcon(FontAwesomeIcons.solidHand, size: 16, color: Color(0xFF14213D)),
-      ),
-    ),
-  );
 }
 
 /// The phone with the app icons, circled by orbits and floating notifications.
