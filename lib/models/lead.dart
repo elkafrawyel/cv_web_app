@@ -4,6 +4,9 @@ const leadNeeds = ['Mobile app', 'Website', 'Backend or API', 'Admin dashboard',
 const leadBudgets = [r'Under $500', r'$500 – $1,500', r'$1,500 – $5,000', r'$5,000+', 'Not sure yet'];
 const leadTimelines = ['ASAP', 'Within a month', '1–3 months', 'Just exploring'];
 
+/// Where a lead added in the dashboard came from. Leads from the site's form have none.
+const leadSources = ['WhatsApp', 'Phone call', 'Email', 'Referral', 'LinkedIn', 'Social media', 'In person', 'Other'];
+
 enum LeadStatus {
   // "new" is a reserved word
   fresh('new', 'New'),
@@ -41,6 +44,9 @@ class LeadDraft {
   /// The project page the visitor came from.
   final String? projectName;
 
+  /// Set for leads added in the dashboard, e.g. "WhatsApp". See [leadSources].
+  final String? source;
+
   const LeadDraft({
     required this.name,
     required this.email,
@@ -51,6 +57,7 @@ class LeadDraft {
     this.phone,
     this.company,
     this.projectName,
+    this.source,
   });
 
   static bool isValidEmail(String value) => _email.hasMatch(value);
@@ -65,6 +72,7 @@ class LeadDraft {
     if (phone != null) 'phone': phone,
     if (company != null) 'company': company,
     if (projectName != null) 'projectName': projectName,
+    if (source != null) 'source': source,
   };
 
   /// The same request as a WhatsApp message, for when sending fails.
@@ -104,6 +112,7 @@ class Lead {
       phone: json['phone'] as String?,
       company: json['company'] as String?,
       projectName: json['projectName'] as String?,
+      source: json['source'] as String?,
     ),
     status: LeadStatus.values.firstWhere((status) => status.value == json['status'], orElse: () => LeadStatus.fresh),
     createdAt: createdAt,

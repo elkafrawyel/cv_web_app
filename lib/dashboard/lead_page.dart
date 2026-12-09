@@ -93,7 +93,9 @@ class _LeadDetailsState extends State<LeadDetails> {
     final time = TimeOfDay.fromDateTime(_lead.createdAt).format(context);
     final subject = Uri.encodeComponent(request.projectName == null ? 'Your request' : 'Your request about ${request.projectName}');
 
+    final hasEmail = request.email.isNotEmpty;
     final facts = [
+      (Icons.call_received_rounded, 'Came in through', request.source),
       (Icons.lightbulb_outline_rounded, 'What they need', request.need),
       (Icons.payments_outlined, 'Budget', request.budget),
       (Icons.schedule_rounded, 'Timeline', request.timeline),
@@ -119,9 +121,12 @@ class _LeadDetailsState extends State<LeadDetails> {
                     children: [
                       SelectableText(request.name, style: display(narrow ? 22 : 26, colors.ink)),
                       const SizedBox(height: 6),
-                      Text(request.email, style: sans(14.5, colors.prose)),
+                      Text(hasEmail ? request.email : (phone ?? ''), style: sans(14.5, colors.prose)),
                       const SizedBox(height: 2),
-                      Text('Received ${formatDay(_lead.createdAt, withYear: true)} at $time', style: sans(13.5, colors.slate)),
+                      Text(
+                        '${request.source == null ? 'Received' : 'Added'} ${formatDay(_lead.createdAt, withYear: true)} at $time',
+                        style: sans(13.5, colors.slate),
+                      ),
                     ],
                   ),
                 ),
@@ -130,7 +135,7 @@ class _LeadDetailsState extends State<LeadDetails> {
                   icon: Icon(Icons.more_horiz_rounded, color: colors.slate),
                   onSelected: (action) => action(),
                   itemBuilder: (context) => [
-                    PopupMenuItem(value: () => _copy(request.email, 'Email'), child: const Text('Copy email')),
+                    if (hasEmail) PopupMenuItem(value: () => _copy(request.email, 'Email'), child: const Text('Copy email')),
                     if (phone != null) PopupMenuItem(value: () => _copy(phone, 'Phone number'), child: const Text('Copy phone number')),
                     PopupMenuItem(
                       value: _delete,
@@ -145,11 +150,12 @@ class _LeadDetailsState extends State<LeadDetails> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                FilledButton.icon(
-                  onPressed: () => openUrl(context, 'mailto:${request.email}?subject=$subject'),
-                  icon: const Icon(Icons.reply_rounded, size: 18),
-                  label: const Text('Reply by email'),
-                ),
+                if (hasEmail)
+                  FilledButton.icon(
+                    onPressed: () => openUrl(context, 'mailto:${request.email}?subject=$subject'),
+                    icon: const Icon(Icons.reply_rounded, size: 18),
+                    label: const Text('Reply by email'),
+                  ),
                 if (digits.isNotEmpty) ...[
                   _action(FaIcon(FontAwesomeIcons.whatsapp, size: 16), 'WhatsApp', 'https://wa.me/$digits'),
                   _action(const Icon(Icons.call_outlined, size: 18), 'Call', 'tel:${phone!.startsWith('+') ? '+' : ''}$digits'),

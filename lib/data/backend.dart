@@ -82,6 +82,13 @@ class Backend {
         ],
       );
 
+  /// A lead you add yourself, e.g. from a call. Returns its id.
+  Future<String> addLead(LeadDraft draft, LeadStatus status) async {
+    final doc = _leads.doc();
+    await doc.set({...draft.toJson(), 'status': status.value, 'createdAt': FieldValue.serverTimestamp()});
+    return doc.id;
+  }
+
   Future<void> setLeadStatus(String id, LeadStatus status) => _leads.doc(id).update({'status': status.value});
 
   Future<void> deleteLead(String id) => _leads.doc(id).delete();

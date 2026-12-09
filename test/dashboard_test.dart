@@ -1,3 +1,4 @@
+import 'package:cv_web_app/dashboard/lead_editor_page.dart';
 import 'package:cv_web_app/dashboard/leads_tab.dart';
 import 'package:cv_web_app/dashboard/login_page.dart';
 import 'package:cv_web_app/dashboard/overview_tab.dart';
@@ -236,6 +237,7 @@ void main() {
     testWidgets('leads list and details lay out at ${width}px', (tester) async {
       await pumpScreen(tester, size, LeadsTab(leads: AsyncSnapshot.withData(ConnectionState.active, leads)));
       expect(find.text('Leads'), findsOneWidget);
+      expect(find.text('Add lead'), findsOneWidget);
       // Side by side on wide screens, the first lead open
       expect(find.text('Reply by email'), width >= 1440 ? findsOneWidget : findsNothing);
       await tester.enterText(find.byType(TextField).first, 'omar');
@@ -257,4 +259,43 @@ void main() {
       expect(find.text('Welcome back'), findsOneWidget);
     });
   }
+
+  for (final size in const [Size(360, 740), Size(1440, 900)]) {
+    testWidgets('the new lead form checks its fields at ${size.width.toInt()}px', (tester) async {
+      await pumpScreen(tester, size, const LeadEditorPage());
+      Future<void> save() async {
+        await tester.tap(find.text('Add lead'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await save();
+      expect(find.text('Enter their name'), findsOneWidget);
+      expect(find.text('Enter an email or a phone number'), findsOneWidget);
+      expect(find.text('Write down what they need'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('Email')), 'not an email');
+      await save();
+      expect(find.text('Not a valid email'), findsOneWidget);
+
+      // A phone number is enough
+      await tester.enterText(find.byKey(const ValueKey('Email')), '');
+      await tester.enterText(find.byKey(const ValueKey('Name')), 'Hany');
+      await tester.enterText(find.byKey(const ValueKey('Phone or WhatsApp')), '+20 100 000 0000');
+      await tester.enterText(find.byKey(const ValueKey('What they asked for')), 'A delivery app');
+      await save();
+      expect(find.text('Enter their name'), findsNothing);
+      expect(find.text('Enter an email or a phone number'), findsNothing);
+      // Past the checks it tries to save, which fails here as there's no Firebase
+      expect(find.textContaining('The lead was not saved'), findsOneWidget);
+    });
+  }
+
+  test('a lead added in the dashboard keeps where it came from', () {
+    const draft = LeadDraft(name: 'Hany', email: '', message: 'A delivery app', phone: '+20 100', source: 'WhatsApp');
+    expect(draft.toJson()['source'], 'WhatsApp');
+    final lead = Lead.fromJson('x', {...draft.toJson(), 'status': 'contacted'}, _now);
+    expect(lead.request.source, 'WhatsApp');
+    expect(lead.status, LeadStatus.contacted);
+  });
 }

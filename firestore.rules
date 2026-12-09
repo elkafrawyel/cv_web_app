@@ -24,7 +24,7 @@ service cloud.firestore {
 
     match /leads/{id} {
       // Visitors can send a request but never read any back
-      allow create: if isValidLead(request.resource.data);
+      allow create: if isValidLead(request.resource.data) || (isAdmin() && isValidAddedLead(request.resource.data));
       allow read, delete: if isAdmin();
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
@@ -55,6 +55,25 @@ service cloud.firestore {
         && (isProjectView ? isText(visit.get('projectId', ''), 1, 80) : !('projectId' in visit))
         && isText(visit.get('projectName', ''), 0, 80)
         && visit.createdAt == request.time;
+    }
+
+    // Added in the dashboard: email or phone is enough, and it can start at any stage
+    function isValidAddedLead(lead) {
+      return lead.keys().hasOnly(['name', 'email', 'message', 'need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'source', 'status', 'createdAt'])
+        && lead.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt'])
+        && isText(lead.name, 1, 100)
+        && (lead.email == '' || (isText(lead.email, 5, 200) && lead.email.matches('[^@ ]+@[^@ ]+[.][^@ ]+')))
+        && (lead.email != '' || isText(lead.get('phone', ''), 1, 30))
+        && isText(lead.message, 1, 4000)
+        && isText(lead.get('need', ''), 0, 60)
+        && isText(lead.get('budget', ''), 0, 60)
+        && isText(lead.get('timeline', ''), 0, 60)
+        && isText(lead.get('phone', ''), 0, 30)
+        && isText(lead.get('company', ''), 0, 120)
+        && isText(lead.get('projectName', ''), 0, 120)
+        && isText(lead.get('source', ''), 0, 40)
+        && lead.status in ['new', 'contacted', 'closed']
+        && lead.createdAt == request.time;
     }
 
     function isValidLead(lead) {

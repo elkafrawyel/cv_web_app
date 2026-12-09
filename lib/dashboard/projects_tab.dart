@@ -144,23 +144,23 @@ class _ProjectsTabState extends State<ProjectsTab> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(17),
           child: visible.isEmpty
-            ? const EmptyNote(icon: Icons.search_off_rounded, title: 'No matching projects', message: 'Try another search or filter.')
-            : ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                itemCount: visible.length,
-                onReorder: (from, to) => _reorder(projects, from, to),
-                proxyDecorator: (child, _, _) => Material(color: Colors.transparent, elevation: 6, child: child),
-                itemBuilder: (context, index) => _ProjectRow(
-                  key: ValueKey(visible[index].id),
-                  project: visible[index],
-                  index: index,
-                  last: index == visible.length - 1,
-                  reorderable: reorderable,
-                  onTap: () => _edit(projects, visible[index]),
+              ? const EmptyNote(icon: Icons.search_off_rounded, title: 'No matching projects', message: 'Try another search or filter.')
+              : ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: visible.length,
+                  onReorder: (from, to) => _reorder(projects, from, to),
+                  proxyDecorator: (child, _, _) => Material(color: Colors.transparent, elevation: 6, child: child),
+                  itemBuilder: (context, index) => _ProjectRow(
+                    key: ValueKey(visible[index].id),
+                    project: visible[index],
+                    index: index,
+                    last: index == visible.length - 1,
+                    reorderable: reorderable,
+                    onTap: () => _edit(projects, visible[index]),
+                  ),
                 ),
-              ),
         ),
       ),
       const SizedBox(height: 10),

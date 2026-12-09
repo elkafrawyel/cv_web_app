@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/lead.dart';
 import '../theme/app_theme.dart';
+import 'lead_editor_page.dart';
 import 'lead_page.dart';
 import 'ui.dart';
 
@@ -25,6 +26,20 @@ class _LeadsTabState extends State<LeadsTab> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _add() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const LeadEditorPage()));
+    if (id == null || !mounted) return;
+    // Clears the search and filter, so the new lead is in sight and opens beside the list
+    _search.clear();
+    setState(() {
+      _selectedId = id;
+      _filter = null;
+      _query = '';
+    });
+    messenger.showSnackBar(const SnackBar(content: Text('Lead added')));
   }
 
   bool _matches(Lead lead) {
@@ -53,6 +68,7 @@ class _LeadsTabState extends State<LeadsTab> {
           padding: EdgeInsets.fromLTRB(gutter, narrow ? 12 : 28, gutter, 0),
           child: PageHeader(
             title: 'Leads',
+            actions: [FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Add lead'))],
             subtitle: all == null
                 ? 'Requests sent from your site'
                 : '${all.length} ${all.length == 1 ? 'request' : 'requests'}, '
@@ -70,10 +86,11 @@ class _LeadsTabState extends State<LeadsTab> {
         } else if (all == null) {
           body = const Center(child: CircularProgressIndicator());
         } else if (all.isEmpty) {
-          body = const EmptyNote(
+          body = EmptyNote(
             icon: Icons.inbox_outlined,
             title: 'No leads yet',
-            message: 'When someone sends the form on your site, their request shows up here.',
+            message: 'When someone sends the form on your site, their request shows up here. You can also add one yourself.',
+            action: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Add lead')),
           );
         } else {
           final visible = all.where(_matches).toList();
@@ -266,6 +283,7 @@ class _LeadRow extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         StatusChip(lead.status),
+                        if (lead.request.source case final source?) Tag('Via $source', icon: Icons.call_received_rounded),
                         if (lead.request.need case final need?) Tag(need),
                         if (lead.request.projectName case final project?) Tag(project, icon: Icons.ads_click_rounded),
                       ],
