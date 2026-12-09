@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../data/backend.dart';
@@ -6,30 +7,63 @@ import '../models/lead.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'feedback.dart';
+import 'ui.dart';
 
-class LeadPage extends StatefulWidget {
+/// One lead on its own page, for phones and links from the overview.
+class LeadPage extends StatelessWidget {
   final Lead lead;
 
   const LeadPage({super.key, required this.lead});
 
   @override
-  State<LeadPage> createState() => _LeadPageState();
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text('Lead', style: sans(17, context.colors.ink, weight: FontWeight.w600)),
+    ),
+    body: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: LeadDetails(lead: lead, onDeleted: () => Navigator.of(context).pop()),
+      ),
+    ),
+  );
 }
 
-class _LeadPageState extends State<LeadPage> {
-  late LeadStatus _status = widget.lead.status;
+/// Everything about a lead, with ways to reply and to move it along.
+class LeadDetails extends StatefulWidget {
+  final Lead lead;
+  final VoidCallback onDeleted;
+
+  const LeadDetails({super.key, required this.lead, required this.onDeleted});
+
+  @override
+  State<LeadDetails> createState() => _LeadDetailsState();
+}
+
+class _LeadDetailsState extends State<LeadDetails> {
+  /// Shown at once while the change is saved; null when it matches the lead.
+  LeadStatus? _pending;
 
   Lead get _lead => widget.lead;
 
+  LeadStatus get _status => _pending ?? _lead.status;
+
+  @override
+  void didUpdateWidget(LeadDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lead.id != _lead.id || _pending == _lead.status) _pending = null;
+  }
+
   Future<void> _setStatus(LeadStatus status) async {
-    final previous = _status;
-    setState(() => _status = status);
+    if (status == _status) return;
+    setState(() => _pending = status);
     final saved = await attempt(
       context,
       () => context.read<Backend>().setLeadStatus(_lead.id, status),
       failure: 'The status was not saved',
     );
-    if (!saved && mounted) setState(() => _status = previous);
+    if (!saved && mounted) setState(() => _pending = null);
   }
 
   Future<void> _delete() async {
@@ -40,7 +74,14 @@ class _LeadPageState extends State<LeadPage> {
     );
     if (!confirmed || !mounted) return;
     final deleted = await attempt(context, () => context.read<Backend>().deleteLead(_lead.id), failure: 'The lead was not deleted');
-    if (deleted && mounted) Navigator.of(context).pop();
+    if (deleted && mounted) widget.onDeleted();
+  }
+
+  void _copy(String text, String what) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$what copied')));
   }
 
   @override
@@ -49,73 +90,146 @@ class _LeadPageState extends State<LeadPage> {
     final request = _lead.request;
     final phone = request.phone;
     final digits = phone?.replaceAll(RegExp('[^0-9]'), '') ?? '';
-    final date = MaterialLocalizations.of(context).formatMediumDate(_lead.createdAt);
     final time = TimeOfDay.fromDateTime(_lead.createdAt).format(context);
+    final subject = Uri.encodeComponent(request.projectName == null ? 'Your request' : 'Your request about ${request.projectName}');
 
-    return Scaffold(
-      appBar: AppBar(
-        actions: [IconButton(onPressed: _delete, tooltip: 'Delete lead', icon: const Icon(Icons.delete_outline_rounded))],
-      ),
-      body: ListView(
-        padding: readablePadding(context, top: 4, bottom: 40),
-        children: [
-          Text(request.name, style: display(30, colors.ink)),
-          const SizedBox(height: 8),
-          Text('$date, $time', style: sans(15, colors.slate)),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _action(FontAwesomeIcons.envelope, 'Email', 'mailto:${request.email}?subject=${Uri.encodeComponent('Your app request')}'),
-              if (digits.isNotEmpty) ...[
-                _action(FontAwesomeIcons.phone, 'Call', 'tel:${phone!.startsWith('+') ? '+' : ''}$digits'),
-                _action(FontAwesomeIcons.whatsapp, 'WhatsApp', 'https://wa.me/$digits'),
+    final facts = [
+      (Icons.lightbulb_outline_rounded, 'What they need', request.need),
+      (Icons.payments_outlined, 'Budget', request.budget),
+      (Icons.schedule_rounded, 'Timeline', request.timeline),
+      (Icons.business_rounded, 'Company', request.company),
+      (Icons.phone_outlined, 'Phone', phone),
+      (Icons.ads_click_rounded, 'Came from project', request.projectName),
+    ].where((fact) => fact.$3 != null).toList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 560;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(narrow ? 16 : 28, narrow ? 8 : 26, narrow ? 16 : 28, 40),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InitialsAvatar(request.name, size: narrow ? 48 : 60),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SelectableText(request.name, style: display(narrow ? 22 : 26, colors.ink)),
+                      const SizedBox(height: 6),
+                      Text(request.email, style: sans(14.5, colors.prose)),
+                      const SizedBox(height: 2),
+                      Text('Received ${formatDay(_lead.createdAt, withYear: true)} at $time', style: sans(13.5, colors.slate)),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<void Function()>(
+                  tooltip: 'More',
+                  icon: Icon(Icons.more_horiz_rounded, color: colors.slate),
+                  onSelected: (action) => action(),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: () => _copy(request.email, 'Email'), child: const Text('Copy email')),
+                    if (phone != null) PopupMenuItem(value: () => _copy(phone, 'Phone number'), child: const Text('Copy phone number')),
+                    PopupMenuItem(
+                      value: _delete,
+                      child: Text('Delete lead', style: TextStyle(color: colors.danger)),
+                    ),
+                  ],
+                ),
               ],
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => openUrl(context, 'mailto:${request.email}?subject=$subject'),
+                  icon: const Icon(Icons.reply_rounded, size: 18),
+                  label: const Text('Reply by email'),
+                ),
+                if (digits.isNotEmpty) ...[
+                  _action(FaIcon(FontAwesomeIcons.whatsapp, size: 16), 'WhatsApp', 'https://wa.me/$digits'),
+                  _action(const Icon(Icons.call_outlined, size: 18), 'Call', 'tel:${phone!.startsWith('+') ? '+' : ''}$digits'),
+                ],
+              ],
+            ),
+            const SizedBox(height: 24),
+            Panel(
+              title: 'Stage',
+              subtitle: 'Where this lead stands',
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilterTabs<LeadStatus>(
+                  options: [for (final status in LeadStatus.values) (status, status.label, null)],
+                  selected: _status,
+                  onSelected: _setStatus,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              title: 'Message',
+              child: SelectableText(request.message, style: sans(15.5, colors.ink, height: 1.65)),
+            ),
+            if (facts.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Panel(
+                title: 'Details',
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final columns = box.maxWidth >= 520 ? 2 : 1;
+                    final width = (box.maxWidth - (columns - 1) * 12) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final (icon, label, value) in facts)
+                          SizedBox(
+                            width: width,
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(color: colors.paper, borderRadius: BorderRadius.circular(12)),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(icon, size: 18, color: colors.slate),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(label, style: sans(12.5, colors.slate, height: 1.3)),
+                                        const SizedBox(height: 2),
+                                        SelectableText(value!, style: sans(14.5, colors.ink, weight: FontWeight.w500, height: 1.4)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ],
-          ),
-          const SizedBox(height: 28),
-          Text('Status', style: sans(15, colors.ink, weight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          SegmentedButton<LeadStatus>(
-            segments: [for (final status in LeadStatus.values) ButtonSegment(value: status, label: Text(status.label))],
-            selected: {_status},
-            showSelectedIcon: false,
-            onSelectionChanged: (selection) => _setStatus(selection.first),
-          ),
-          const SizedBox(height: 28),
-          for (final (label, value) in [
-            ('Message', request.message),
-            ('What they need', request.need),
-            ('Budget', request.budget),
-            ('Timeline', request.timeline),
-            ('Email', request.email),
-            ('Phone', phone),
-            ('Company', request.company),
-            ('Came from project', request.projectName),
-          ])
-            if (value != null) _detail(label, value),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _action(IconData icon, String label, String url) => OutlinedButton.icon(
+  Widget _action(Widget icon, String label, String url) => OutlinedButton.icon(
     onPressed: () => openUrl(context, url),
-    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
-    icon: FaIcon(icon, size: 16),
-    label: Text(label),
-  );
-
-  Widget _detail(String label, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: sans(14, context.colors.slate)),
-        const SizedBox(height: 4),
-        SelectableText(value, style: sans(16, context.colors.ink, height: 1.6)),
-      ],
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      side: BorderSide(color: context.colors.line, width: 1.5),
     ),
+    icon: icon,
+    label: Text(label),
   );
 }

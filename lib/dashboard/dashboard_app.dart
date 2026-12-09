@@ -8,7 +8,6 @@ import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import 'home_page.dart';
 import 'login_page.dart';
-import 'push.dart';
 
 /// Private app for managing leads and the projects shown on the site.
 class DashboardApp extends StatelessWidget {
@@ -53,7 +52,6 @@ class DashboardApp extends StatelessWidget {
                   providers: [
                     Provider.value(value: connected),
                     Provider.value(value: prefs),
-                    ChangeNotifierProvider(create: (_) => PushService(connected, prefs)),
                   ],
                   child: app,
                 );

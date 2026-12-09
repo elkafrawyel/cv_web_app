@@ -7,9 +7,10 @@ import '../data/visit_tracker.dart';
 import '../models/visit.dart';
 import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common.dart';
+import '../utils/launch.dart';
 import 'feedback.dart';
-import 'push.dart';
+import 'home_page.dart' show siteUrl;
+import 'ui.dart';
 
 class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key});
@@ -20,24 +21,7 @@ class SettingsTab extends StatefulWidget {
 
 class _SettingsTabState extends State<SettingsTab> {
   late final Backend _backend = context.read<Backend>();
-  late final Stream<AlertSettings> _settings = _backend.watchAlertSettings();
-  late final Stream<int> _devices = _backend.watchPushDeviceCount();
-  bool _busy = false;
-  String? _pushError;
-
-  Future<void> _togglePush(PushService push) async {
-    setState(() {
-      _busy = true;
-      _pushError = null;
-    });
-    try {
-      push.enabled ? await push.disable() : await push.enable();
-    } catch (error) {
-      if (mounted) setState(() => _pushError = '$error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  bool _cleaning = false;
 
   Future<void> _cleanUp() async {
     final confirmed = await confirmDelete(
@@ -46,7 +30,7 @@ class _SettingsTabState extends State<SettingsTab> {
       message: 'Visits and project views older than 90 days are deleted. Leads and projects are not touched.',
     );
     if (!confirmed || !mounted) return;
-    setState(() => _busy = true);
+    setState(() => _cleaning = true);
     var deleted = 0;
     final ok = await attempt(context, () async {
       final before = DateTime.now().subtract(const Duration(days: 90));
@@ -59,7 +43,7 @@ class _SettingsTabState extends State<SettingsTab> {
       }
     }, failure: 'Old records were not deleted');
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _cleaning = false);
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Deleted $deleted old ${deleted == 1 ? 'record' : 'records'}')));
     }
@@ -68,163 +52,190 @@ class _SettingsTabState extends State<SettingsTab> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final push = context.watch<PushService>();
     final prefs = context.read<SharedPreferences>();
+    final theme = context.watch<ThemeProvider>();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+    return DashPage(
+      title: 'Settings',
+      subtitle: 'How the dashboard looks and how visits are counted',
+      maxWidth: 820,
       children: [
         _Section(
-          title: 'Push notifications',
+          icon: Icons.palette_outlined,
+          title: 'Appearance',
           children: [
-            Text(
-              PushService.supported
-                  ? 'Get a notification on this device when something happens on your site, even when this page is closed.'
-                  : 'Push notifications work in the web dashboard and the Android app. Open the dashboard in a browser to turn them on.',
-              style: sans(14.5, colors.prose, height: 1.5),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Icon(
-                  push.enabled ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
-                  size: 20,
-                  color: push.enabled ? colors.live : colors.slate,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    push.enabled ? 'On for this device' : 'Off for this device',
-                    style: sans(15, colors.ink, weight: FontWeight.w600),
-                  ),
-                ),
-                FilledButton(
-                  onPressed: _busy || !PushService.supported ? null : () => _togglePush(push),
-                  child: Text(push.enabled ? 'Turn off' : 'Turn on'),
-                ),
-              ],
-            ),
-            if (_pushError case final error?) ...[
-              const SizedBox(height: 10),
-              Text(error, style: sans(14, Theme.of(context).colorScheme.error, height: 1.5)),
-            ],
-            const SizedBox(height: 10),
-            StreamBuilder(
-              stream: _devices,
-              builder: (context, count) => Text(switch (count.data) {
-                null => '',
-                0 => 'No device gets notifications yet.',
-                1 => '1 device gets notifications.',
-                final n => '$n devices get notifications.',
-              }, style: sans(13.5, colors.slate)),
+            _Line(
+              title: 'Theme',
+              subtitle: 'System follows your device\'s setting',
+              trailing: FilterTabs<ThemeMode>(
+                options: const [(ThemeMode.system, 'System', null), (ThemeMode.light, 'Light', null), (ThemeMode.dark, 'Dark', null)],
+                selected: theme.mode,
+                onSelected: (mode) => mode == ThemeMode.system ? theme.followSystem() : theme.setDark(mode == ThemeMode.dark),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        StreamBuilder(
-          stream: _settings,
-          builder: (context, snapshot) {
-            final settings = snapshot.data;
-            void save(AlertSettings changed) =>
-                attempt(context, () => _backend.saveAlertSettings(changed), failure: 'The change was not saved');
-            return _Section(
-              title: 'Notify me about',
-              children: [
-                if (snapshot.hasError)
-                  Text('Could not load these settings. Publish the new Firestore rules first.', style: sans(14, colors.slate))
-                else if (settings == null)
-                  const LinearProgressIndicator()
-                else ...[
-                  _switch('New leads', 'Someone sends the form on your site', settings.leads, (on) => save(settings.copyWith(leads: on))),
-                  _switch(
-                    'New visitors',
-                    'Someone opens your site, with their country',
-                    settings.visits,
-                    (on) => save(settings.copyWith(visits: on)),
-                  ),
-                  _switch(
-                    'Project views',
-                    'Someone opens one of your project pages',
-                    settings.projectViews,
-                    (on) => save(settings.copyWith(projectViews: on)),
+        const SizedBox(height: 20),
+        _Section(
+          icon: Icons.query_stats_rounded,
+          title: 'Visits',
+          children: [
+            if (kIsWeb) ...[
+              _Line(
+                title: 'Leave out my own visits',
+                subtitle: 'Visits to your site from this browser are not counted',
+                trailing: Switch(
+                  value: prefs.getBool(VisitTracker.skipKey) ?? false,
+                  onChanged: (on) => setState(() => prefs.setBool(VisitTracker.skipKey, on)),
+                ),
+              ),
+              Divider(color: colors.line, height: 32),
+            ],
+            _Line(
+              title: 'Delete old records',
+              subtitle: 'Removes visits and project views older than 90 days',
+              trailing: OutlinedButton(
+                onPressed: _cleaning ? null : _cleanUp,
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: colors.line, width: 1.5),
+                  minimumSize: const Size(0, 42),
+                ),
+                child: Text(_cleaning ? 'Deleting…' : 'Delete'),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: colors.paper, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 18, color: colors.slate),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'A visitor\'s country and city come from their IP address. The address itself is never stored.',
+                      style: sans(13.5, colors.prose, height: 1.5),
+                    ),
                   ),
                 ],
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        _Section(
-          title: 'Visit counting',
-          children: [
-            if (kIsWeb)
-              _switch(
-                'Don\'t count my visits',
-                'Your own visits to the site from this browser are left out of the overview',
-                prefs.getBool(VisitTracker.skipKey) ?? false,
-                (on) => setState(() => prefs.setBool(VisitTracker.skipKey, on)),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              'Visitors\' countries come from their IP address; the address itself is never stored.',
-              style: sans(13.5, colors.slate, height: 1.5),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _busy ? null : _cleanUp,
-                icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-                label: const Text('Delete records older than 90 days'),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         _Section(
+          icon: Icons.person_outline_rounded,
           title: 'Account',
           children: [
-            _switch('Dark mode', null, context.isDark, (on) => context.read<ThemeProvider>().setDark(on)),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _backend.signOut,
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Sign out'),
-              ),
+            Row(
+              children: [
+                InitialsAvatar(_backend.email ?? '?', size: 44),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Signed in as', style: sans(13, colors.slate, height: 1.3)),
+                      Text(
+                        _backend.email ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sans(15, colors.ink, weight: FontWeight.w600, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => openUrl(context, siteUrl),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: colors.line, width: 1.5),
+                    minimumSize: const Size(0, 42),
+                  ),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('View your site'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _backend.signOut,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.danger,
+                    side: BorderSide(color: colors.danger.withValues(alpha: 0.4), width: 1.5),
+                    minimumSize: const Size(0, 42),
+                  ),
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Sign out'),
+                ),
+              ],
             ),
           ],
         ),
       ],
     );
   }
-
-  Widget _switch(String title, String? subtitle, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(title, style: sans(15, context.colors.ink, weight: FontWeight.w500)),
-    subtitle: subtitle == null ? null : Text(subtitle, style: sans(13.5, context.colors.slate, height: 1.4)),
-    value: value,
-    onChanged: onChanged,
-  );
 }
 
 class _Section extends StatelessWidget {
+  final IconData icon;
   final String title;
   final List<Widget> children;
 
-  const _Section({required this.title, required this.children});
+  const _Section({required this.icon, required this.title, required this.children});
 
   @override
-  Widget build(BuildContext context) => SurfaceCard(
-    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+  Widget build(BuildContext context) => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: display(19, context.colors.ink)),
-        const SizedBox(height: 12),
+        Row(
+          children: [
+            IconTile(icon, color: accentOf(context), size: 36),
+            const SizedBox(width: 12),
+            Text(title, style: sans(17, context.colors.ink, weight: FontWeight.w600)),
+          ],
+        ),
+        const SizedBox(height: 20),
         ...children,
       ],
     ),
   );
+}
+
+/// A setting: what it is on the left, its control on the right, or below on narrow screens.
+class _Line extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Widget trailing;
+
+  const _Line({required this.title, required this.subtitle, required this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: sans(15, colors.ink, weight: FontWeight.w500, height: 1.4)),
+        const SizedBox(height: 2),
+        Text(subtitle, style: sans(13.5, colors.slate, height: 1.45)),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 520 && trailing is! Switch
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 12), trailing])
+          : Row(
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: 16),
+                trailing,
+              ],
+            ),
+    );
+  }
 }

@@ -1,4 +1,3 @@
-import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 String browserReferrer() {
@@ -24,31 +23,4 @@ bool markedThisSession(String key) {
     // Storage can be blocked; count the visit anyway
   }
   return false;
-}
-
-bool get pageHidden => web.document.hidden;
-
-bool get notificationsAllowed {
-  try {
-    return web.Notification.permission == 'granted';
-  } catch (_) {
-    // No Notification API, e.g. iOS Safari outside a home screen app
-    return false;
-  }
-}
-
-Future<void> showBrowserNotification(String title, String body, {required String tag, String link = '/admin'}) async {
-  if (!notificationsAllowed) return;
-  final options = web.NotificationOptions(body: body, tag: tag, icon: '/icons/Icon-192.png', data: {'link': link}.jsify());
-  try {
-    // Phones only show notifications through a service worker; the messaging one also handles the click
-    final registration = await web.window.navigator.serviceWorker.getRegistration('/firebase-cloud-messaging-push-scope').toDart;
-    if (registration != null) {
-      await registration.showNotification(title, options).toDart;
-      return;
-    }
-  } catch (_) {
-    // Fall back to a page notification below
-  }
-  web.Notification(title, options);
 }

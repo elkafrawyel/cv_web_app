@@ -1,27 +1,11 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/lead.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common.dart';
-import 'feedback.dart';
 import 'lead_page.dart';
+import 'ui.dart';
 
-class LeadStatusPill extends StatelessWidget {
-  final LeadStatus status;
-
-  const LeadStatusPill(this.status, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final (color, background) = switch (status) {
-      LeadStatus.fresh => (colors.onButton, colors.button),
-      LeadStatus.contacted => (colors.progress, colors.progressBackground),
-      LeadStatus.closed => (colors.live, colors.liveBackground),
-    };
-    return Pill(status.label, color: color, background: background, weight: FontWeight.w600);
-  }
-}
-
+/// Requests sent from the site. On a wide screen the open lead shows beside the list.
 class LeadsTab extends StatefulWidget {
   final AsyncSnapshot<List<Lead>> leads;
 
@@ -32,55 +16,187 @@ class LeadsTab extends StatefulWidget {
 }
 
 class _LeadsTabState extends State<LeadsTab> {
+  final _search = TextEditingController();
   LeadStatus? _filter;
+  String _query = '';
+  String? _selectedId;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Lead lead) {
+    if (_filter != null && lead.status != _filter) return false;
+    if (_query.isEmpty) return true;
+    final request = lead.request;
+    return [
+      request.name,
+      request.email,
+      request.message,
+      request.company,
+      request.projectName,
+      request.need,
+    ].nonNulls.any((text) => text.toLowerCase().contains(_query));
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.leads.hasError) {
-      return const EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: 'Could not load leads',
-        message: 'Sign out and in again, or try later.',
-      );
-    }
-    final all = widget.leads.data;
-    if (all == null) return const Center(child: CircularProgressIndicator());
-    if (all.isEmpty) {
-      return const EmptyState(
-        icon: Icons.inbox_outlined,
-        title: 'No leads yet',
-        message: 'Requests sent from the form on your site appear here.',
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final split = constraints.maxWidth >= 960;
+        final narrow = constraints.maxWidth < 640;
+        final gutter = narrow ? 16.0 : 32.0;
+        final all = widget.leads.data;
+        final header = Padding(
+          padding: EdgeInsets.fromLTRB(gutter, narrow ? 12 : 28, gutter, 0),
+          child: PageHeader(
+            title: 'Leads',
+            subtitle: all == null
+                ? 'Requests sent from your site'
+                : '${all.length} ${all.length == 1 ? 'request' : 'requests'}, '
+                      '${all.where((lead) => lead.status == LeadStatus.fresh).length} waiting for a reply',
+          ),
+        );
 
-    final visible = _filter == null ? all : all.where((lead) => lead.status == _filter).toList();
-    return Column(
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              for (final status in [null, ...LeadStatus.values])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoicePill(
-                    label: '${status?.label ?? 'All'} (${status == null ? all.length : all.where((l) => l.status == status).length})',
-                    selected: _filter == status,
-                    onTap: () => setState(() => _filter = status),
+        Widget body;
+        if (widget.leads.hasError) {
+          body = const EmptyNote(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load leads',
+            message: 'Check your connection and reload.',
+          );
+        } else if (all == null) {
+          body = const Center(child: CircularProgressIndicator());
+        } else if (all.isEmpty) {
+          body = const EmptyNote(
+            icon: Icons.inbox_outlined,
+            title: 'No leads yet',
+            message: 'When someone sends the form on your site, their request shows up here.',
+          );
+        } else {
+          final visible = all.where(_matches).toList();
+          final selected = split ? (all.where((lead) => lead.id == _selectedId).firstOrNull ?? visible.firstOrNull) : null;
+          final list = _LeadList(
+            leads: visible,
+            all: all,
+            filter: _filter,
+            search: _search,
+            selectedId: selected?.id,
+            onFilter: (filter) => setState(() => _filter = filter),
+            onSearch: (query) => setState(() => _query = query.trim().toLowerCase()),
+            onOpen: (lead) => split
+                ? setState(() => _selectedId = lead.id)
+                : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeadPage(lead: lead))),
+            padding: EdgeInsets.symmetric(horizontal: split ? 0 : gutter),
+          );
+          body = !split
+              ? list
+              : Padding(
+                  padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: math.min(420, constraints.maxWidth * 0.4), child: list),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.colors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: context.colors.line),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: selected == null
+                                ? const EmptyNote(
+                                    icon: Icons.mark_email_read_outlined,
+                                    title: 'No lead selected',
+                                    message: 'Pick a lead from the list to read it.',
+                                  )
+                                : LeadDetails(
+                                    key: ValueKey(selected.id),
+                                    lead: selected,
+                                    onDeleted: () => setState(() => _selectedId = null),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            SizedBox(height: narrow ? 16 : 22),
+            Expanded(child: body),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LeadList extends StatelessWidget {
+  final List<Lead> leads;
+  final List<Lead> all;
+  final LeadStatus? filter;
+  final TextEditingController search;
+  final String? selectedId;
+  final ValueChanged<LeadStatus?> onFilter;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<Lead> onOpen;
+  final EdgeInsets padding;
+
+  const _LeadList({
+    required this.leads,
+    required this.all,
+    required this.filter,
+    required this.search,
+    required this.selectedId,
+    required this.onFilter,
+    required this.onSearch,
+    required this.onOpen,
+    required this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SearchField(controller: search, hint: 'Search name, email or message', onChanged: onSearch),
+              const SizedBox(height: 12),
+              FilterTabs<LeadStatus?>(
+                options: [
+                  (null, 'All', all.length),
+                  for (final status in LeadStatus.values) (status, status.label, all.where((lead) => lead.status == status).length),
+                ],
+                selected: filter,
+                onSelected: onFilter,
+              ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
         Expanded(
-          child: visible.isEmpty
-              ? EmptyState(icon: Icons.filter_list_rounded, title: 'Nothing here', message: 'No leads are marked "${_filter!.label}".')
+          child: leads.isEmpty
+              ? const EmptyNote(icon: Icons.search_off_rounded, title: 'No matching leads', message: 'Try another search or filter.')
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: visible.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) => _LeadCard(visible[index]),
+                  padding: padding.copyWith(bottom: 24),
+                  itemCount: leads.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) =>
+                      _LeadRow(lead: leads[index], selected: leads[index].id == selectedId, onTap: () => onOpen(leads[index])),
                 ),
         ),
       ],
@@ -88,58 +204,79 @@ class _LeadsTabState extends State<LeadsTab> {
   }
 }
 
-class _LeadCard extends StatelessWidget {
+class _LeadRow extends StatelessWidget {
   final Lead lead;
+  final bool selected;
+  final VoidCallback onTap;
 
-  const _LeadCard(this.lead);
+  const _LeadRow({required this.lead, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return SurfaceCard(
-      padding: const EdgeInsets.all(16),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeadPage(lead: lead))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final accent = accentOf(context);
+    final fresh = lead.status == LeadStatus.fresh;
+    return Material(
+      color: selected ? tint(context, accent) : colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: selected ? accent.withValues(alpha: 0.5) : colors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              InitialsAvatar(lead.request.name, size: 40),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  lead.request.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: sans(17, colors.ink, weight: lead.status == LeadStatus.fresh ? FontWeight.w700 : FontWeight.w500),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (fresh) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Text(
+                            lead.request.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(15, colors.ink, weight: fresh ? FontWeight.w700 : FontWeight.w500, height: 1.3),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(formatAge(lead.createdAt), style: sans(12.5, colors.slate, height: 1.3)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(lead.request.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13.5, colors.prose, height: 1.45)),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        StatusChip(lead.status),
+                        if (lead.request.need case final need?) Tag(need),
+                        if (lead.request.projectName case final project?) Tag(project, icon: Icons.ads_click_rounded),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Text(formatAge(lead.createdAt), style: sans(13, colors.slate)),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(lead.request.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(14.5, colors.prose, height: 1.5)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              LeadStatusPill(lead.status),
-              for (final answer in [lead.request.need, lead.request.budget, lead.request.timeline].nonNulls)
-                Pill(answer, background: colors.paper, border: colors.line),
-              if (lead.request.projectName case final project?) Pill('Like $project', background: colors.paper, border: colors.line),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
-}
-
-String formatAge(DateTime time) {
-  final age = DateTime.now().difference(time);
-  if (age.inMinutes < 1) return 'Just now';
-  if (age.inHours < 1) return '${age.inMinutes} min ago';
-  if (age.inDays < 1) return '${age.inHours} h ago';
-  if (age.inDays < 7) return '${age.inDays} d ago';
-  return '${time.day}/${time.month}/${time.year}';
 }

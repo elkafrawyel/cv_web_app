@@ -4,7 +4,9 @@ import '../data/backend.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import '../utils/color_utils.dart';
+import '../widgets/common.dart';
 import 'feedback.dart';
+import 'ui.dart';
 
 const _palette = [
   '#2563EB', '#06B6D4', '#10B981', '#34C759', '#EAB308', '#FF9500', //
@@ -143,93 +145,217 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
     final colors = context.colors;
     // Keeps a custom color from the stored project selectable
     final swatches = {_original?.colorHex ?? _palette.first, ..._palette};
+    final preview = _build();
+
+    final basics = Panel(
+      title: 'Basics',
+      subtitle: 'What visitors see on the project card',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(_name, 'Name', limit: 80, validator: _required('Enter a name')),
+          _field(
+            _summary,
+            'Summary',
+            lines: 2,
+            limit: 200,
+            helper: 'One sentence, shown on the project card',
+            validator: _required('Enter a summary'),
+          ),
+          LayoutBuilder(
+            builder: (context, box) {
+              final category = _dropdown('Category', projectCategories, _category, (value) => _category = value);
+              final platform = _dropdown('Platform', projectPlatforms, _platform, (value) => _platform = value);
+              return box.maxWidth < 480
+                  ? Column(children: [category, platform])
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: category),
+                        const SizedBox(width: 14),
+                        Expanded(child: platform),
+                      ],
+                    );
+            },
+          ),
+        ],
+      ),
+    );
+
+    final story = Panel(
+      title: 'Description',
+      subtitle: 'The full story on the project page',
+      child: _field(
+        _description,
+        'Full description',
+        lines: 10,
+        helper:
+            'Start with a paragraph. End a line with ":" to start a feature group, and begin each feature with "- ". '
+            'Text after the features becomes the closing note.',
+        validator: _required('Enter a description'),
+      ),
+    );
+
+    final media = Panel(
+      title: 'Links and media',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(_tech, 'Tech stack', lines: 2, helper: 'Separate with commas: Flutter, Dart, Firebase'),
+          _field(
+            _links,
+            'Store links',
+            lines: 2,
+            helper: 'One per line. Google Play, App Store, AppGallery, GitHub or a website',
+            keyboard: TextInputType.url,
+            validator: _validateLinks,
+          ),
+          _field(
+            _screenshots,
+            'Screenshot links',
+            lines: 3,
+            helper: 'One image link per line, shown in a gallery on the project page',
+            keyboard: TextInputType.url,
+            validator: _validateLinks,
+          ),
+        ],
+      ),
+    );
+
+    final previewPanel = Panel(
+      title: 'Preview',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIcon(preview, size: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  preview.name.isEmpty ? 'Project name' : preview.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(16, preview.name.isEmpty ? colors.slate : colors.ink, weight: FontWeight.w700, height: 1.3),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  preview.summary.isEmpty ? 'A one-sentence summary' : preview.summary,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(13.5, colors.slate, height: 1.45),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    Tag(preview.status),
+                    Tag(preview.category),
+                    if (preview.featured) const Tag('Featured', icon: Icons.star_rounded),
+                    if (!preview.published) const Tag('Hidden', icon: Icons.visibility_off_outlined),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final visibility = Panel(
+      title: 'Visibility',
+      padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
+      child: Column(
+        children: [
+          _switch('Show on site', 'Hidden projects stay here only', _published, (value) => _published = value),
+          _switch('Featured', 'A large card at the top of your work', _featured, (value) => _featured = value),
+          _switch('In progress', 'Not released yet', _inProgress, (value) => _inProgress = value),
+        ],
+      ),
+    );
+
+    final color = Panel(
+      title: 'Brand color',
+      subtitle: 'Used for the icon and the project page',
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final hex in swatches)
+            _choice(
+              selected: hex == _color,
+              label: 'Color $hex',
+              onTap: () => _change(() => _color = hex),
+              child: CircleAvatar(radius: 14, backgroundColor: parseHexColor(hex)),
+            ),
+        ],
+      ),
+    );
+
+    final saveButton = FilledButton.icon(
+      onPressed: _saving ? null : _save,
+      icon: _saving
+          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: colors.onButton))
+          : const Icon(Icons.check_rounded, size: 20),
+      label: Text(_original == null ? 'Add project' : 'Save changes'),
+    );
 
     return PopScope(
       canPop: !_edited,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) _confirmLeave();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(_original == null ? 'Add project' : 'Edit project', style: display(20, colors.ink)),
-          actions: [
-            if (_original != null)
-              IconButton(onPressed: _saving ? null : _delete, tooltip: 'Delete project', icon: const Icon(Icons.delete_outline_rounded)),
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          minimum: readablePadding(context, bottom: 12),
-          child: FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save project')),
-        ),
-        body: Form(
-          key: _formKey,
-          onChanged: () {
-            if (!_edited) setState(() => _edited = true);
-          },
-          child: SingleChildScrollView(
-            padding: readablePadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _field(_name, 'Name', limit: 80, validator: _required('Enter a name')),
-                _field(
-                  _summary,
-                  'Summary',
-                  lines: 2,
-                  limit: 200,
-                  helper: 'One sentence, shown on the project card',
-                  validator: _required('Enter a summary'),
-                ),
-                _field(
-                  _description,
-                  'Full description',
-                  lines: 8,
-                  helper:
-                      'Start with a paragraph. End a line with ":" to start a feature group, and begin each feature with "- ". '
-                      'Text after the features becomes the closing note.',
-                  validator: _required('Enter a description'),
-                ),
-                _dropdown('Category', projectCategories, _category, (value) => _category = value),
-                _dropdown('Platform', projectPlatforms, _platform, (value) => _platform = value),
-                _field(_tech, 'Tech stack', lines: 2, helper: 'Separate with commas: Flutter, Dart, Firebase'),
-                _field(
-                  _links,
-                  'Store links',
-                  lines: 2,
-                  helper: 'One per line. Google Play, App Store, AppGallery, GitHub or a website',
-                  keyboard: TextInputType.url,
-                  validator: _validateLinks,
-                ),
-                _field(
-                  _screenshots,
-                  'Screenshot links',
-                  lines: 3,
-                  helper: 'One image link per line, shown in a gallery on the project page',
-                  keyboard: TextInputType.url,
-                  validator: _validateLinks,
-                ),
-                _switch('Show on site', null, _published, (value) => _published = value),
-                _switch('Featured', 'Large card at the top of your work', _featured, (value) => _featured = value),
-                _switch('In progress', null, _inProgress, (value) => _inProgress = value),
-                const SizedBox(height: 16),
-                _label('Color'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final hex in swatches)
-                      _choice(
-                        selected: hex == _color,
-                        label: 'Color $hex',
-                        onTap: () => _change(() => _color = hex),
-                        child: CircleAvatar(radius: 14, backgroundColor: parseHexColor(hex)),
-                      ),
-                  ],
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 1000;
+          final narrow = constraints.maxWidth < 640;
+          const gap = SizedBox(height: 20);
+          final side = (constraints.maxWidth - 1200).clamp(narrow ? 32.0 : 64.0, double.infinity) / 2;
+
+          return Scaffold(
+            appBar: AppBar(
+              titleSpacing: 0,
+              title: Text(
+                _original == null ? 'New project' : 'Edit ${_original.name}',
+                style: sans(17, colors.ink, weight: FontWeight.w600),
+              ),
+              actions: [
+                if (_original != null)
+                  IconButton(
+                    onPressed: _saving ? null : _delete,
+                    tooltip: 'Delete project',
+                    icon: Icon(Icons.delete_outline_rounded, color: colors.danger),
+                  ),
+                if (!narrow) ...[const SizedBox(width: 8), saveButton],
+                const SizedBox(width: 16),
               ],
             ),
-          ),
-        ),
+            bottomNavigationBar: narrow ? SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: saveButton) : null,
+            body: Form(
+              key: _formKey,
+              // Every change, so the preview keeps up
+              onChanged: () => setState(() => _edited = true),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(side, narrow ? 8 : 20, side, 40),
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: Column(children: [basics, gap, story, gap, media])),
+                          const SizedBox(width: 24),
+                          SizedBox(width: 360, child: Column(children: [previewPanel, gap, visibility, gap, color])),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [previewPanel, gap, basics, gap, visibility, gap, color, gap, story, gap, media],
+                      ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -248,15 +374,10 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
 
   Widget _switch(String title, String? subtitle, bool value, ValueSetter<bool> onChanged) => SwitchListTile(
     contentPadding: EdgeInsets.zero,
-    title: Text(title, style: sans(16, context.colors.ink, weight: FontWeight.w500)),
-    subtitle: subtitle == null ? null : Text(subtitle, style: sans(14, context.colors.slate)),
+    title: Text(title, style: sans(15, context.colors.ink, weight: FontWeight.w500)),
+    subtitle: subtitle == null ? null : Text(subtitle, style: sans(13, context.colors.slate)),
     value: value,
     onChanged: _saving ? null : (selected) => _change(() => onChanged(selected)),
-  );
-
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(text, style: sans(15, context.colors.ink, weight: FontWeight.w600)),
   );
 
   Widget _choice({required bool selected, required String label, required VoidCallback onTap, required Widget child}) => Semantics(

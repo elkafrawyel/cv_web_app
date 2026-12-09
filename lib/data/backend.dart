@@ -39,10 +39,6 @@ class Backend {
     VisitKind.projectView => 'projectViews',
   });
 
-  CollectionReference<Map<String, dynamic>> get _pushDevices => _db.collection('pushDevices');
-
-  DocumentReference<Map<String, dynamic>> get _alertSettings => _db.collection('settings').doc('alerts');
-
   // --- Site ---
 
   Stream<List<Project>> watchPublishedProjects() =>
@@ -60,6 +56,8 @@ class Backend {
   // --- Dashboard ---
 
   String? get uid => _auth.currentUser?.uid;
+
+  String? get email => _auth.currentUser?.email;
 
   Stream<User?> get user => _auth.authStateChanges();
 
@@ -135,21 +133,6 @@ class Backend {
     return old.size;
   }
 
-  // --- Notifications ---
-
-  Stream<AlertSettings> watchAlertSettings() =>
-      _alertSettings.snapshots().map((snapshot) => AlertSettings.fromJson(snapshot.data() ?? const {}));
-
-  Future<void> saveAlertSettings(AlertSettings settings) => _alertSettings.set(settings.toJson());
-
-  /// Named after the token, so registering the same device twice keeps one record.
-  Future<void> savePushDevice(String token, {required String label}) =>
-      _pushDevices.doc(token).set({'uid': uid, 'label': label, 'updatedAt': FieldValue.serverTimestamp()});
-
-  Future<void> removePushDevice(String token) => _pushDevices.doc(token).delete();
-
-  Stream<int> watchPushDeviceCount() => _pushDevices.snapshots().map((snapshot) => snapshot.size);
-
   /// Sorted here rather than in the query, which would need a composite index.
   static List<Project> _toProjects(QuerySnapshot<Map<String, dynamic>> snapshot) {
     final projects = <Project>[];
@@ -162,24 +145,4 @@ class Backend {
     }
     return projects..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.name.compareTo(b.name));
   }
-}
-
-/// Which events send a push notification to the devices that turned them on.
-class AlertSettings {
-  final bool leads;
-  final bool visits;
-  final bool projectViews;
-
-  const AlertSettings({this.leads = true, this.visits = false, this.projectViews = false});
-
-  factory AlertSettings.fromJson(Map<String, dynamic> json) => AlertSettings(
-    leads: json['leads'] as bool? ?? true,
-    visits: json['visits'] as bool? ?? false,
-    projectViews: json['projectViews'] as bool? ?? false,
-  );
-
-  Map<String, dynamic> toJson() => {'leads': leads, 'visits': visits, 'projectViews': projectViews};
-
-  AlertSettings copyWith({bool? leads, bool? visits, bool? projectViews}) =>
-      AlertSettings(leads: leads ?? this.leads, visits: visits ?? this.visits, projectViews: projectViews ?? this.projectViews);
 }

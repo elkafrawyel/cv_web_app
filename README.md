@@ -7,7 +7,7 @@ One Flutter codebase, two apps that share a Firebase backend:
 - **Android and iOS**: the same dashboard as an app.
 
 The dashboard has four tabs: **Overview** (visitors, their countries, the projects they opened, where they came
-from), **Leads**, **Projects** and **Settings** (push notifications and visit counting).
+from, compared with the period before), **Leads**, **Projects** and **Settings** (theme and visit counting).
 
 Needs Flutter 3.32 or later (`fvm use 3.32.7`).
 
@@ -56,23 +56,6 @@ firebase deploy --only hosting,firestore:rules
 ```
 
 The dashboard is then at https://elkafrawy-portfolio.web.app/admin.
-
-### Push notifications
-
-In Settings, **Turn on** asks the browser for permission and saves the device in `pushDevices`. Choose what to be
-notified about under **Notify me about**.
-
-- While the dashboard is open, even in a background tab, new leads (and visits, if chosen) show up straight away.
-  This needs nothing more.
-- To get notifications while the dashboard is closed, deploy the Cloud Function in `functions/`. Cloud Functions
-  need the project on the **Blaze** (pay as you go) plan; a portfolio's traffic stays well inside the free amount.
-
-```sh
-cd functions && npm install && cd ..
-firebase deploy --only functions
-```
-
-On iPhone, web push only works after adding the site to the home screen (Share > Add to Home Screen).
 
 ### Visits
 

@@ -7,6 +7,9 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'feedback.dart';
 import 'project_editor_page.dart';
+import 'ui.dart';
+
+enum _Show { all, onSite, hidden, featured }
 
 class ProjectsTab extends StatefulWidget {
   final AsyncSnapshot<List<Project>> projects;
@@ -18,7 +21,16 @@ class ProjectsTab extends StatefulWidget {
 }
 
 class _ProjectsTabState extends State<ProjectsTab> {
+  final _search = TextEditingController();
+  var _show = _Show.all;
+  String _query = '';
   bool _importing = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _import() async {
     setState(() => _importing = true);
@@ -33,97 +45,250 @@ class _ProjectsTabState extends State<ProjectsTab> {
     attempt(context, () => context.read<Backend>().reorderProjects(ordered), failure: 'The new order was not saved');
   }
 
+  void _edit(List<Project> all, [Project? project]) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ProjectEditorPage(existing: all, project: project),
+    ),
+  );
+
+  bool _matches(Project project) {
+    final shown = switch (_show) {
+      _Show.all => true,
+      _Show.onSite => project.published,
+      _Show.hidden => !project.published,
+      _Show.featured => project.featured,
+    };
+    if (!shown) return false;
+    if (_query.isEmpty) return true;
+    return [project.name, project.summary, project.category, ...project.techStack].any((text) => text.toLowerCase().contains(_query));
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (widget.projects.hasError) {
-      return const EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: 'Could not load projects',
-        message: 'Sign out and in again, or try later.',
-      );
-    }
     final projects = widget.projects.data;
-    if (projects == null) return const Center(child: CircularProgressIndicator());
-    if (projects.isEmpty) {
-      return EmptyState(
-        icon: Icons.grid_view_rounded,
-        title: 'No projects online yet',
-        message: 'Your site is showing the ${bundledProjects.length} built-in projects. Import them to edit them from here.',
-        action: FilledButton(
-          onPressed: _importing ? null : _import,
-          child: Text(_importing ? 'Importing…' : 'Import ${bundledProjects.length} projects'),
-        ),
-      );
-    }
+    final onSite = projects?.where((p) => p.published).length ?? 0;
 
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      header: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(
-          'Hold and drag to change the order. The switch shows or hides a project on your site.',
-          style: sans(14, context.colors.slate, height: 1.5),
+    return DashPage(
+      title: 'Projects',
+      subtitle: projects == null || projects.isEmpty
+          ? 'The work shown on your site'
+          : '$onSite on your site, ${projects.length - onSite} hidden',
+      actions: [
+        if (projects != null && projects.isNotEmpty)
+          FilledButton.icon(
+            onPressed: () => _edit(projects),
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('Add project'),
+          ),
+      ],
+      children: [
+        if (widget.projects.hasError)
+          const Panel(
+            child: EmptyNote(icon: Icons.cloud_off_rounded, title: 'Could not load projects', message: 'Check your connection and reload.'),
+          )
+        else if (projects == null)
+          const Padding(
+            padding: EdgeInsets.all(80),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (projects.isEmpty)
+          Panel(
+            child: EmptyNote(
+              icon: Icons.cloud_upload_outlined,
+              title: 'No projects online yet',
+              message: 'Your site is showing the ${bundledProjects.length} projects built into it. Import them to edit them here.',
+              action: FilledButton(
+                onPressed: _importing ? null : _import,
+                child: Text(_importing ? 'Importing…' : 'Import ${bundledProjects.length} projects'),
+              ),
+            ),
+          )
+        else
+          ..._list(context, projects),
+      ],
+    );
+  }
+
+  List<Widget> _list(BuildContext context, List<Project> projects) {
+    final visible = projects.where(_matches).toList();
+    final reorderable = _show == _Show.all && _query.isEmpty;
+    return [
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: 320,
+            child: SearchField(
+              controller: _search,
+              hint: 'Search projects',
+              onChanged: (query) => setState(() => _query = query.trim().toLowerCase()),
+            ),
+          ),
+          FilterTabs<_Show>(
+            options: [
+              (_Show.all, 'All', projects.length),
+              (_Show.onSite, 'On site', projects.where((p) => p.published).length),
+              (_Show.hidden, 'Hidden', projects.where((p) => !p.published).length),
+              (_Show.featured, 'Featured', projects.where((p) => p.featured).length),
+            ],
+            selected: _show,
+            onSelected: (show) => setState(() => _show = show),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Panel(
+        padding: const EdgeInsets.all(1),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(17),
+          child: visible.isEmpty
+            ? const EmptyNote(icon: Icons.search_off_rounded, title: 'No matching projects', message: 'Try another search or filter.')
+            : ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: visible.length,
+                onReorder: (from, to) => _reorder(projects, from, to),
+                proxyDecorator: (child, _, _) => Material(color: Colors.transparent, elevation: 6, child: child),
+                itemBuilder: (context, index) => _ProjectRow(
+                  key: ValueKey(visible[index].id),
+                  project: visible[index],
+                  index: index,
+                  last: index == visible.length - 1,
+                  reorderable: reorderable,
+                  onTap: () => _edit(projects, visible[index]),
+                ),
+              ),
         ),
       ),
-      itemCount: projects.length,
-      onReorder: (from, to) => _reorder(projects, from, to),
-      itemBuilder: (context, index) => _ProjectRow(key: ValueKey(projects[index].id), project: projects[index], all: projects),
-    );
+      const SizedBox(height: 10),
+      Text(
+        reorderable ? 'Drag the handle to change the order on your site.' : 'Clear the search and filter to change the order.',
+        style: sans(13, context.colors.slate),
+      ),
+    ];
   }
 }
 
 class _ProjectRow extends StatelessWidget {
   final Project project;
-  final List<Project> all;
+  final int index;
+  final bool last;
+  final bool reorderable;
+  final VoidCallback onTap;
 
-  const _ProjectRow({super.key, required this.project, required this.all});
+  const _ProjectRow({
+    super.key,
+    required this.project,
+    required this.index,
+    required this.last,
+    required this.reorderable,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: SurfaceCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ProjectEditorPage(existing: all, project: project),
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final (statusColor, statusBackground) = project.inProgress
+        ? (colors.progress, colors.progressBackground)
+        : project.isLive
+        ? (colors.live, colors.liveBackground)
+        : (accentOf(context), tint(context, accentOf(context)));
+
+    return Material(
+      color: colors.surface,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 12, 12, 12),
+          decoration: BoxDecoration(
+            border: last ? null : Border(bottom: BorderSide(color: colors.line)),
           ),
-        ),
-        child: Row(
-          children: [
-            AppIcon(project, size: 44),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    project.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: sans(16, colors.ink, weight: FontWeight.w600),
+          child: Row(
+            children: [
+              if (reorderable)
+                ReorderableDragStartListener(
+                  index: index,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Icons.drag_indicator_rounded, color: colors.slate, size: 20),
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [project.status, if (project.featured) 'Featured', if (!project.published) 'Hidden'].join(' · '),
-                    style: sans(13.5, colors.slate),
-                  ),
-                ],
-              ),
-            ),
-            Semantics(
-              label: 'Show ${project.name} on the site',
-              child: Switch(
-                value: project.published,
-                onChanged: (published) => attempt(
-                  context,
-                  () => context.read<Backend>().setPublished(project.id, published),
-                  failure: 'The change was not saved',
+                )
+              else
+                const SizedBox(width: 32),
+              const SizedBox(width: 6),
+              Opacity(opacity: project.published ? 1 : 0.45, child: AppIcon(project, size: 44)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            project.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(15.5, colors.ink, weight: FontWeight.w600, height: 1.3),
+                          ),
+                        ),
+                        if (project.featured) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: 'Featured',
+                            child: Icon(Icons.star_rounded, size: 17, color: colors.progress),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(project.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13.5, colors.slate, height: 1.4)),
+                  ],
                 ),
               ),
-            ),
-          ],
+              if (wide) ...[
+                const SizedBox(width: 16),
+                SizedBox(
+                  width: 150,
+                  child: Align(alignment: Alignment.centerLeft, child: Tag(project.category)),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: statusBackground, borderRadius: BorderRadius.circular(99)),
+                      child: Text(project.status, style: sans(12.5, statusColor, weight: FontWeight.w600, height: 1.4)),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Tooltip(
+                message: project.published ? 'Shown on your site' : 'Hidden from your site',
+                child: Semantics(
+                  label: 'Show ${project.name} on the site',
+                  child: Switch(
+                    value: project.published,
+                    onChanged: (published) => attempt(
+                      context,
+                      () => context.read<Backend>().setPublished(project.id, published),
+                      failure: 'The change was not saved',
+                    ),
+                  ),
+                ),
+              ),
+              if (wide) Icon(Icons.chevron_right_rounded, color: colors.slate),
+            ],
+          ),
         ),
       ),
     );

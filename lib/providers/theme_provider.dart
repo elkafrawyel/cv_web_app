@@ -16,6 +16,13 @@ class ThemeProvider extends ChangeNotifier {
     false => ThemeMode.light,
   };
 
+  /// Back to following the device.
+  void followSystem() {
+    _isDark = null;
+    _prefs.remove(_preferenceKey);
+    notifyListeners();
+  }
+
   void setDark(bool isDark) {
     _isDark = isDark;
     _prefs.setBool(_preferenceKey, isDark);

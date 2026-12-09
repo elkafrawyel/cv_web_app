@@ -1,4 +1,7 @@
+import 'package:cv_web_app/dashboard/leads_tab.dart';
+import 'package:cv_web_app/dashboard/login_page.dart';
 import 'package:cv_web_app/dashboard/overview_tab.dart';
+import 'package:cv_web_app/dashboard/projects_tab.dart';
 import 'package:cv_web_app/data/visit_tracker.dart';
 import 'package:cv_web_app/models/lead.dart';
 import 'package:cv_web_app/models/project.dart';
@@ -168,7 +171,7 @@ void main() {
               body: OverviewTab(
                 leads: const AsyncSnapshot<List<Lead>>.withData(ConnectionState.active, []),
                 projects: AsyncSnapshot<List<Project>>.withData(ConnectionState.active, bundledProjects),
-                onShowLeads: () {},
+                onOpen: (_) {},
                 watchVisits: (kind, _) => Stream.value(empty ? const [] : records.where((r) => r.kind == kind).toList()),
               ),
             ),
@@ -177,7 +180,8 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.text('Visitors'), findsOneWidget);
-        expect(find.text(empty ? 'No visits yet' : 'Countries'), findsOneWidget);
+        expect(find.text('Top countries'), findsOneWidget);
+        if (empty) expect(find.text('No visitors in this period'), findsOneWidget);
         if (!empty) {
           await tester.scrollUntilVisible(
             find.text('Devices'),
@@ -189,9 +193,68 @@ void main() {
           await tester.tap(find.text('30 days'));
           await tester.pump();
           await tester.pump();
-          expect(find.text('Visits per day'), findsOneWidget);
+          expect(find.text('Site visits per day'), findsOneWidget);
         }
       });
     }
+  }
+
+  final leads = [
+    for (var i = 0; i < 6; i++)
+      Lead(
+        id: 'l$i',
+        status: LeadStatus.values[i % 3],
+        createdAt: _now.subtract(Duration(hours: i * 20)),
+        request: LeadDraft(
+          name: ['Sara Ahmed', 'Omar', 'A person with a very long name indeed', 'Lina', 'Karim', 'Noor'][i],
+          email: 'person$i@example.com',
+          message: 'I need an app for my business. ' * (i + 1),
+          need: i.isEven ? 'Mobile app' : null,
+          budget: i == 0 ? r'$1,500 – $5,000' : null,
+          phone: i == 0 ? '+20 100 000 0000' : null,
+          projectName: i == 1 ? 'HostN' : null,
+        ),
+      ),
+  ];
+
+  Future<void> pumpScreen(WidgetTester tester, Size size, Widget screen) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: screen),
+      ),
+    );
+    await tester.pump();
+  }
+
+  for (final size in const [Size(360, 740), Size(800, 1000), Size(1440, 900)]) {
+    final width = size.width.toInt();
+
+    testWidgets('leads list and details lay out at ${width}px', (tester) async {
+      await pumpScreen(tester, size, LeadsTab(leads: AsyncSnapshot.withData(ConnectionState.active, leads)));
+      expect(find.text('Leads'), findsOneWidget);
+      // Side by side on wide screens, the first lead open
+      expect(find.text('Reply by email'), width >= 1440 ? findsOneWidget : findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'omar');
+      await tester.pump();
+      expect(find.text('Sara Ahmed'), findsNothing);
+      expect(find.text('Omar'), findsWidgets);
+    });
+
+    testWidgets('projects list lays out at ${width}px', (tester) async {
+      await pumpScreen(tester, size, ProjectsTab(projects: AsyncSnapshot.withData(ConnectionState.active, bundledProjects)));
+      expect(find.text('Add project'), findsOneWidget);
+      await tester.tap(find.text('Hidden'));
+      await tester.pump();
+      expect(find.text('No matching projects'), findsOneWidget);
+    });
+
+    testWidgets('sign-in page lays out at ${width}px', (tester) async {
+      await pumpScreen(tester, size, const LoginPage());
+      expect(find.text('Welcome back'), findsOneWidget);
+    });
   }
 }

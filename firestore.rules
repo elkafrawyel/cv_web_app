@@ -42,25 +42,6 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
-    // Devices that get push notifications, named after their messaging token
-    match /pushDevices/{token} {
-      allow read, delete: if isAdmin();
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['uid', 'label', 'updatedAt'])
-        && request.resource.data.uid == request.auth.uid
-        && isText(request.resource.data.label, 0, 120)
-        && request.resource.data.updatedAt == request.time;
-    }
-
-    match /settings/alerts {
-      allow read: if isAdmin();
-      allow write: if isAdmin()
-        && request.resource.data.keys().hasOnly(['leads', 'visits', 'projectViews'])
-        && request.resource.data.leads is bool
-        && request.resource.data.visits is bool
-        && request.resource.data.projectViews is bool;
-    }
-
     function isValidVisit(visit, isProjectView) {
       return visit.keys().hasOnly(['visitorId', 'countryCode', 'country', 'city', 'path', 'referrer', 'device', 'projectId', 'projectName', 'createdAt'])
         && visit.keys().hasAll(['visitorId', 'countryCode', 'path', 'createdAt'])
