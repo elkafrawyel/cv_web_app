@@ -75,12 +75,7 @@ class Backend {
       .orderBy('createdAt', descending: true)
       .limit(500)
       .snapshots()
-      .map(
-        (snapshot) => [
-          for (final doc in snapshot.docs)
-            Lead.fromJson(doc.id, doc.data(), (doc.data()['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now()),
-        ],
-      );
+      .map((snapshot) => [for (final doc in snapshot.docs) _toLead(doc.id, doc.data())]);
 
   /// A lead you add yourself, e.g. from a call. Returns its id.
   Future<String> addLead(LeadDraft draft, LeadStatus status) async {
@@ -89,13 +84,58 @@ class Backend {
     return doc.id;
   }
 
-  Future<void> setLeadStatus(String id, LeadStatus status) => _leads.doc(id).update({'status': status.value});
+  /// Replaces a lead's details; answers left empty are removed. Its date stays.
+  Future<void> updateLead(String id, LeadDraft draft, LeadStatus status) {
+    final json = draft.toJson();
+    const optional = ['need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'source'];
+    return _leads.doc(id).update({
+      ...json,
+      for (final key in optional)
+        if (!json.containsKey(key)) key: FieldValue.delete(),
+      'status': status.value,
+    });
+  }
+
+  /// One lead, kept up to date. Null once it is deleted.
+  Stream<Lead?> watchLead(String id) => _leads.doc(id).snapshots().map((doc) {
+    final data = doc.data();
+    if (data == null) return null;
+    return _toLead(doc.id, data);
+  });
+
+  static DateTime? _readTime(Object? value) => value is Timestamp ? value.toDate() : null;
+
+  static Lead _toLead(String id, Map<String, dynamic> data) =>
+      Lead.fromJson(id, data, _readTime(data['createdAt']) ?? DateTime.now(), readTime: _readTime);
+
+  /// Moving into a stage like "Contacted" also records when you were last in touch.
+  Future<void> setLeadStatus(String id, LeadStatus status) =>
+      _leads.doc(id).update({'status': status.value, if (status.meansContact) 'lastContactAt': FieldValue.serverTimestamp()});
+
+  /// Records that you were in touch today, without changing the stage.
+  Future<void> logLeadContact(String id) => _leads.doc(id).update({'lastContactAt': FieldValue.serverTimestamp()});
+
+  /// Saves the plan for a lead; anything left empty is removed.
+  Future<void> setLeadFollowUp(String id, LeadFollowUp followUp) => _leads.doc(id).update({
+    'priority': followUp.priority.value,
+    'nextAction': followUp.nextAction ?? FieldValue.delete(),
+    'followUpAt': switch (followUp.dueOn) {
+      final DateTime day => Timestamp.fromDate(day),
+      null => FieldValue.delete(),
+    },
+    'notes': followUp.notes ?? FieldValue.delete(),
+    'lostReason': followUp.lostReason ?? FieldValue.delete(),
+  });
 
   Future<void> deleteLead(String id) => _leads.doc(id).delete();
 
   Future<void> saveProject(Project project) => _projects.doc(project.id).set(project.toJson());
 
   Future<void> setPublished(String id, bool published) => _projects.doc(id).update({'published': published});
+
+  /// Also sets the older in-progress flag, so the two never disagree.
+  Future<void> setProjectStatus(String id, ProjectStatus status) =>
+      _projects.doc(id).update({'status': status.value, 'inProgress': status == ProjectStatus.inProgress});
 
   Future<void> deleteProject(String id) => _projects.doc(id).delete();
 

@@ -7,7 +7,7 @@ One Flutter codebase, two apps that share a Firebase backend:
 - **Android and iOS**: the same dashboard as an app.
 
 The dashboard has four tabs: **Overview** (visitors, their countries, the projects they opened, where they came
-from, compared with the period before), **Leads**, **Projects** and **Settings** (theme and visit counting).
+from, compared with the period before), **Leads** (pipeline stages, next steps and overdue follow-ups), **Projects** and **Settings** (theme and visit counting).
 
 Needs Flutter 3.32 or later (`fvm use 3.32.7`).
 

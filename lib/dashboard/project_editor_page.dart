@@ -39,7 +39,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
   late String _category = _original?.category ?? projectCategories.first;
   late String _platform = _original?.platform ?? projectPlatforms.first;
   late String _color = _original?.colorHex ?? _palette.first;
-  late bool _inProgress = _original?.inProgress ?? false;
+  late ProjectStatus _status = _original?.stage ?? ProjectStatus.delivered;
   late bool _featured = _original?.featured ?? false;
   late bool _published = _original?.published ?? true;
   bool _edited = false;
@@ -74,7 +74,8 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
       links: _linesOf(_links.text),
       screenshots: _linesOf(_screenshots.text),
       techStack: _tech.text.split(',').map((tech) => tech.trim()).where((tech) => tech.isNotEmpty).toList(),
-      inProgress: _inProgress,
+      inProgress: _status == ProjectStatus.inProgress,
+      chosenStatus: _status,
       featured: _featured,
       published: _published,
       // New projects go to the top of the site
@@ -265,13 +266,28 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
     );
 
     final visibility = Panel(
-      title: 'Visibility',
+      title: 'Status and visibility',
       padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          FilterTabs<ProjectStatus>(
+            options: [for (final status in ProjectStatus.values) (status, status.label, null)],
+            selected: _status,
+            onSelected: (status) => _change(() => _status = status),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 8, 8, 8),
+            child: Text(switch (_status) {
+              ProjectStatus.live when !preview.stores.any((store) => store.isStore) =>
+                'Shown with a Live badge. Add a store link below so visitors can get it.',
+              ProjectStatus.live => 'Released: shown with a Live badge and listed first.',
+              ProjectStatus.inProgress => 'Still being built: shown as in progress.',
+              ProjectStatus.delivered => 'Finished and handed over, not on a public store.',
+            }, style: sans(13, colors.slate, height: 1.45)),
+          ),
           _switch('Show on site', 'Hidden projects stay here only', _published, (value) => _published = value),
           _switch('Featured', 'A large card at the top of your work', _featured, (value) => _featured = value),
-          _switch('In progress', 'Not released yet', _inProgress, (value) => _inProgress = value),
         ],
       ),
     );

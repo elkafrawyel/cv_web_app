@@ -26,9 +26,14 @@ service cloud.firestore {
       // Visitors can send a request but never read any back
       allow create: if isValidLead(request.resource.data) || (isAdmin() && isValidAddedLead(request.resource.data));
       allow read, delete: if isAdmin();
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['new', 'contacted', 'closed'];
+      allow update: if isAdmin() && (
+        // Stage and follow-up changes leave the request itself alone
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(followUpKeys())
+          && request.resource.data.status in leadStatuses()
+          && hasValidFollowUp(request.resource.data))
+        // Edited in the dashboard: the same checks as adding one, and the date stays
+        || (hasValidLeadFields(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt)
+      );
     }
 
     // Visitors record visits and project views but never read them back
@@ -59,7 +64,28 @@ service cloud.firestore {
 
     // Added in the dashboard: email or phone is enough, and it can start at any stage
     function isValidAddedLead(lead) {
-      return lead.keys().hasOnly(['name', 'email', 'message', 'need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'source', 'status', 'createdAt'])
+      return hasValidLeadFields(lead) && lead.createdAt == request.time;
+    }
+
+    function leadStatuses() {
+      return ['new', 'qualified', 'contacted', 'replied', 'call', 'proposal', 'won', 'lost', 'nurture', 'closed'];
+    }
+
+    function followUpKeys() {
+      return ['status', 'priority', 'nextAction', 'followUpAt', 'notes', 'lostReason', 'lastContactAt'];
+    }
+
+    function hasValidFollowUp(lead) {
+      return lead.get('priority', 'normal') in ['high', 'normal', 'low']
+        && isText(lead.get('nextAction', ''), 0, 120)
+        && isText(lead.get('notes', ''), 0, 4000)
+        && isText(lead.get('lostReason', ''), 0, 120)
+        && (!('followUpAt' in lead) || lead.followUpAt is timestamp)
+        && (!('lastContactAt' in lead) || lead.lastContactAt is timestamp);
+    }
+
+    function hasValidLeadFields(lead) {
+      return lead.keys().hasOnly(['name', 'email', 'message', 'need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'source', 'createdAt'].concat(followUpKeys()))
         && lead.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt'])
         && isText(lead.name, 1, 100)
         && (lead.email == '' || (isText(lead.email, 5, 200) && lead.email.matches('[^@ ]+@[^@ ]+[.][^@ ]+')))
@@ -72,8 +98,8 @@ service cloud.firestore {
         && isText(lead.get('company', ''), 0, 120)
         && isText(lead.get('projectName', ''), 0, 120)
         && isText(lead.get('source', ''), 0, 40)
-        && lead.status in ['new', 'contacted', 'closed']
-        && lead.createdAt == request.time;
+        && lead.status in leadStatuses()
+        && hasValidFollowUp(lead);
     }
 
     function isValidLead(lead) {

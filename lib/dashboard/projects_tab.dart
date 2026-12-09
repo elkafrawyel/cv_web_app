@@ -192,11 +192,6 @@ class _ProjectRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final (statusColor, statusBackground) = project.inProgress
-        ? (colors.progress, colors.progressBackground)
-        : project.isLive
-        ? (colors.live, colors.liveBackground)
-        : (accentOf(context), tint(context, accentOf(context)));
 
     return Material(
       color: colors.surface,
@@ -250,6 +245,7 @@ class _ProjectRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(project.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13.5, colors.slate, height: 1.4)),
+                    if (!wide) ...[const SizedBox(height: 6), ProjectStatusMenu(project)],
                   ],
                 ),
               ),
@@ -260,15 +256,8 @@ class _ProjectRow extends StatelessWidget {
                   child: Align(alignment: Alignment.centerLeft, child: Tag(project.category)),
                 ),
                 SizedBox(
-                  width: 110,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(color: statusBackground, borderRadius: BorderRadius.circular(99)),
-                      child: Text(project.status, style: sans(12.5, statusColor, weight: FontWeight.w600, height: 1.4)),
-                    ),
-                  ),
+                  width: 130,
+                  child: Align(alignment: Alignment.centerLeft, child: ProjectStatusMenu(project)),
                 ),
               ],
               const SizedBox(width: 8),
@@ -289,6 +278,67 @@ class _ProjectRow extends StatelessWidget {
               if (wide) Icon(Icons.chevron_right_rounded, color: colors.slate),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+(Color, Color) projectStatusColors(BuildContext context, ProjectStatus status) {
+  final colors = context.colors;
+  return switch (status) {
+    ProjectStatus.inProgress => (colors.progress, colors.progressBackground),
+    ProjectStatus.live => (colors.live, colors.liveBackground),
+    ProjectStatus.delivered => (accentOf(context), tint(context, accentOf(context))),
+  };
+}
+
+/// A status chip that opens a menu to move the project between stages.
+class ProjectStatusMenu extends StatelessWidget {
+  final Project project;
+
+  const ProjectStatusMenu(this.project, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final current = project.stage;
+    final (color, background) = projectStatusColors(context, current);
+    return PopupMenuButton<ProjectStatus>(
+      tooltip: 'Change status',
+      position: PopupMenuPosition.under,
+      initialValue: current,
+      onSelected: (status) {
+        if (status == current) return;
+        attempt(context, () => context.read<Backend>().setProjectStatus(project.id, status), failure: 'The status was not saved');
+      },
+      itemBuilder: (context) => [
+        for (final status in ProjectStatus.values)
+          PopupMenuItem(
+            value: status,
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: projectStatusColors(context, status).$1, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(status.label, style: sans(14, colors.ink))),
+                if (status == current) Icon(Icons.check_rounded, size: 18, color: colors.ink),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 3, 4, 3),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(99)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(current.label, style: sans(12.5, color, weight: FontWeight.w600, height: 1.4)),
+            Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
+          ],
         ),
       ),
     );

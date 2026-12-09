@@ -12,7 +12,9 @@ import '../models/visit_stats.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'home_page.dart' show DashTab;
+import 'lead_follow_up.dart';
 import 'lead_page.dart';
+import 'leads_tab.dart' show LeadView;
 import 'ui.dart';
 
 const _ranges = [(1, 'Today'), (7, '7 days'), (30, '30 days'), (90, '90 days')];
@@ -135,6 +137,9 @@ class _OverviewTabState extends State<OverviewTab> {
     final leads = widget.leads.data ?? const <Lead>[];
     final newLeads = leads.where((lead) => !lead.createdAt.isBefore(_since)).length;
     final leadsBefore = leads.where((lead) => !lead.createdAt.isBefore(_previousSince) && lead.createdAt.isBefore(_since)).length;
+    final now = DateTime.now();
+    final dueLeads = LeadView.byUrgency(leads.where((lead) => lead.isOverdue(now) || lead.isDueToday(now)).toList());
+    final overdueCount = dueLeads.where((lead) => lead.isOverdue(now)).length;
     final period = _days == 1 ? 'the day before' : 'previous $_days days';
 
     return LayoutBuilder(
@@ -184,6 +189,18 @@ class _OverviewTabState extends State<OverviewTab> {
                     ],
                   ],
                 ),
+              ),
+            ],
+            if (dueLeads.isNotEmpty) ...[
+              SizedBox(height: wide ? 20 : 16),
+              Panel(
+                title: 'Follow-ups due',
+                subtitle: [
+                  if (overdueCount > 0) '$overdueCount overdue',
+                  if (dueLeads.length > overdueCount) '${dueLeads.length - overdueCount} today',
+                ].join(' · '),
+                trailing: TextButton(onPressed: () => widget.onOpen(DashTab.leads), child: const Text('Open leads')),
+                child: _LatestLeads(dueLeads.take(5).toList(), showNextStep: true),
               ),
             ],
             SizedBox(height: wide ? 20 : 16),
@@ -633,7 +650,10 @@ class _Nothing extends StatelessWidget {
 class _LatestLeads extends StatelessWidget {
   final List<Lead> leads;
 
-  const _LatestLeads(this.leads);
+  /// Shows what to do next in place of the message.
+  final bool showNextStep;
+
+  const _LatestLeads(this.leads, {this.showNextStep = false});
 
   @override
   Widget build(BuildContext context) {
@@ -662,12 +682,20 @@ class _LatestLeads extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: sans(14.5, colors.ink, weight: FontWeight.w600, height: 1.3),
                         ),
-                        Text(
-                          lead.request.message,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: sans(13.5, colors.slate, height: 1.4),
-                        ),
+                        switch (showNextStep ? nextStepSummary(context, lead) : null) {
+                          (final text, final color, _) => Text(
+                            text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(13.5, color, weight: FontWeight.w600, height: 1.4),
+                          ),
+                          null => Text(
+                            lead.request.message,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(13.5, colors.slate, height: 1.4),
+                          ),
+                        },
                       ],
                     ),
                   ),

@@ -7,16 +7,86 @@ const leadTimelines = ['ASAP', 'Within a month', '1–3 months', 'Just exploring
 /// Where a lead added in the dashboard came from. Leads from the site's form have none.
 const leadSources = ['WhatsApp', 'Phone call', 'Email', 'Referral', 'LinkedIn', 'Social media', 'In person', 'Other'];
 
+/// Suggested next steps; any text is allowed.
+const leadNextActions = [
+  'Send first response',
+  'Request requirements',
+  'Follow up',
+  'Schedule call',
+  'Prepare interview',
+  'Send proposal',
+  'Check proposal',
+  'Close or nurture',
+];
+
+/// Common reasons a lead was lost; any text is allowed.
+const leadLostReasons = ['Budget too low', 'Went with someone else', 'No reply', 'Not a good fit', 'Project cancelled', 'Timing'];
+
+/// The pipeline, in order. The values match firestore.rules.
 enum LeadStatus {
   // "new" is a reserved word
   fresh('new', 'New'),
+  qualified('qualified', 'Qualified'),
   contacted('contacted', 'Contacted'),
+  replied('replied', 'Replied'),
+  callBooked('call', 'Call booked'),
+  proposal('proposal', 'Proposal / interview'),
+  won('won', 'Won'),
+  lost('lost', 'Lost'),
+  nurture('nurture', 'Nurture'),
+
+  /// From before the pipeline had stages. Shown on old leads, never offered.
   closed('closed', 'Closed');
 
   final String value;
   final String label;
 
   const LeadStatus(this.value, this.label);
+
+  static LeadStatus parse(Object? value) => values.firstWhere((status) => status.value == value, orElse: () => fresh);
+
+  /// The stages you can pick.
+  static List<LeadStatus> get offered => values.where((status) => status != closed).toList();
+
+  /// Still being worked on, so it needs a next step.
+  bool get isActive => index <= proposal.index;
+
+  bool get isFinished => this == won || this == lost || this == closed;
+
+  /// Moving into one of these means you were in touch.
+  bool get meansContact => this == contacted || this == replied || this == callBooked || this == proposal;
+}
+
+enum LeadPriority {
+  high('high', 'High'),
+  normal('normal', 'Normal'),
+  low('low', 'Low');
+
+  final String value;
+  final String label;
+
+  const LeadPriority(this.value, this.label);
+
+  static LeadPriority parse(Object? value) => values.firstWhere((priority) => priority.value == value, orElse: () => normal);
+}
+
+/// How you are tracking a lead, kept apart from what the visitor sent.
+class LeadFollowUp {
+  static const actionLimit = 120;
+  static const notesLimit = 4000;
+  static const reasonLimit = 120;
+
+  final LeadPriority priority;
+  final String? nextAction;
+
+  /// The day the next action is due, at local midnight.
+  final DateTime? dueOn;
+  final String? notes;
+  final String? lostReason;
+
+  const LeadFollowUp({this.priority = LeadPriority.normal, this.nextAction, this.dueOn, this.notes, this.lostReason});
+
+  static DateTime dayOf(DateTime time) => DateTime(time.year, time.month, time.day);
 }
 
 /// What a visitor fills in. The limits match firestore.rules.
@@ -97,10 +167,30 @@ class Lead {
   final LeadDraft request;
   final LeadStatus status;
   final DateTime createdAt;
+  final LeadFollowUp followUp;
+  final DateTime? lastContactAt;
 
-  const Lead({required this.id, required this.request, required this.status, required this.createdAt});
+  const Lead({
+    required this.id,
+    required this.request,
+    required this.status,
+    required this.createdAt,
+    this.followUp = const LeadFollowUp(),
+    this.lastContactAt,
+  });
 
-  factory Lead.fromJson(String id, Map<String, dynamic> json, DateTime createdAt) => Lead(
+  /// Whether the next step's day has passed while the lead is still open.
+  bool isOverdue(DateTime now) => status.isActive && followUp.dueOn != null && followUp.dueOn!.isBefore(LeadFollowUp.dayOf(now));
+
+  bool isDueToday(DateTime now) => status.isActive && followUp.dueOn == LeadFollowUp.dayOf(now);
+
+  /// Open, but with nothing planned.
+  bool get needsNextStep => status.isActive && (followUp.nextAction == null || followUp.dueOn == null);
+
+  bool get isFullTime => request.need == hiringNeed;
+
+  /// [readTime] turns stored timestamps into dates, so this file needs no Firestore import.
+  factory Lead.fromJson(String id, Map<String, dynamic> json, DateTime createdAt, {DateTime? Function(Object?)? readTime}) => Lead(
     id: id,
     request: LeadDraft(
       name: json['name'] as String? ?? '',
@@ -114,7 +204,18 @@ class Lead {
       projectName: json['projectName'] as String?,
       source: json['source'] as String?,
     ),
-    status: LeadStatus.values.firstWhere((status) => status.value == json['status'], orElse: () => LeadStatus.fresh),
+    status: LeadStatus.parse(json['status']),
     createdAt: createdAt,
+    followUp: LeadFollowUp(
+      priority: LeadPriority.parse(json['priority']),
+      nextAction: json['nextAction'] as String?,
+      dueOn: switch (readTime?.call(json['followUpAt'])) {
+        final DateTime time => LeadFollowUp.dayOf(time),
+        null => null,
+      },
+      notes: json['notes'] as String?,
+      lostReason: json['lostReason'] as String?,
+    ),
+    lastContactAt: readTime?.call(json['lastContactAt']),
   );
 }

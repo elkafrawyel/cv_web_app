@@ -8,6 +8,21 @@ const projectCategories = ['Business tools', 'Maps & mobility', 'Shopping', 'Boo
 
 const projectPlatforms = ['Android & iOS', 'Android (native)', 'Android TV'];
 
+/// Where a project stands, as shown on the site.
+enum ProjectStatus {
+  inProgress('inProgress', 'In progress'),
+  live('live', 'Live'),
+  delivered('delivered', 'Delivered');
+
+  /// Stored in Firestore.
+  final String value;
+  final String label;
+
+  const ProjectStatus(this.value, this.label);
+
+  static ProjectStatus? parse(Object? value) => values.where((status) => status.value == value).firstOrNull;
+}
+
 class Project {
   /// Used in the page address, e.g. /work/birdeye-pos
   final String id;
@@ -24,7 +39,12 @@ class Project {
   /// Image addresses, shown in a gallery on the project page.
   final List<String> screenshots;
   final List<String> techStack;
+
+  /// Older way of saying the status, kept for projects with no [chosenStatus].
   final bool inProgress;
+
+  /// Set from the dashboard. Without it the status follows [inProgress] and the store links.
+  final ProjectStatus? chosenStatus;
 
   /// Shown as a large card and first on the phone.
   final bool featured;
@@ -45,6 +65,7 @@ class Project {
     this.screenshots = const [],
     this.techStack = const [],
     this.inProgress = false,
+    this.chosenStatus,
     this.featured = false,
     this.published = true,
     this.order = 0,
@@ -63,6 +84,7 @@ class Project {
     screenshots: List<String>.from(json['screenshots'] as List? ?? const []),
     techStack: List<String>.from(json['techStack'] as List? ?? const []),
     inProgress: json['inProgress'] as bool? ?? false,
+    chosenStatus: ProjectStatus.parse(json['status']),
     featured: json['featured'] as bool? ?? false,
     published: json['published'] as bool? ?? true,
     order: (json['order'] as num?)?.toInt() ?? 0,
@@ -79,6 +101,7 @@ class Project {
     'screenshots': screenshots,
     'techStack': techStack,
     'inProgress': inProgress,
+    if (chosenStatus != null) 'status': chosenStatus!.value,
     'featured': featured,
     'published': published,
     'order': order,
@@ -92,10 +115,20 @@ class Project {
 
   String get builtWith => techStack.contains('Flutter') ? 'Flutter' : (techStack.firstOrNull ?? platform);
 
-  /// Released and listed on an app store.
-  bool get isLive => !inProgress && stores.any((store) => store.isStore);
+  ProjectStatus get stage =>
+      chosenStatus ??
+      (inProgress
+          ? ProjectStatus.inProgress
+          : stores.any((store) => store.isStore)
+          ? ProjectStatus.live
+          : ProjectStatus.delivered);
 
-  String get status => inProgress ? 'In progress' : (isLive ? 'Live' : 'Delivered');
+  /// Released, e.g. on an app store.
+  bool get isLive => stage == ProjectStatus.live;
+
+  bool get isInProgress => stage == ProjectStatus.inProgress;
+
+  String get status => stage.label;
 
   /// Letters for the app icon: "BirdEye POS" is BP, longer or single names use one letter.
   String get initials {

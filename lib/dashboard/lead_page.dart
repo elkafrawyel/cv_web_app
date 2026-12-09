@@ -7,25 +7,45 @@ import '../models/lead.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'feedback.dart';
+import 'lead_editor_page.dart';
+import 'lead_follow_up.dart';
 import 'ui.dart';
 
-/// One lead on its own page, for phones and links from the overview.
-class LeadPage extends StatelessWidget {
+/// One lead on its own page, for phones and links from the overview. Follows changes, such as edits.
+class LeadPage extends StatefulWidget {
   final Lead lead;
 
   const LeadPage({super.key, required this.lead});
+
+  @override
+  State<LeadPage> createState() => _LeadPageState();
+}
+
+class _LeadPageState extends State<LeadPage> {
+  late final Stream<Lead?> _lead = context.read<Backend>().watchLead(widget.lead.id);
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text('Lead', style: sans(17, context.colors.ink, weight: FontWeight.w600)),
     ),
-    body: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
-        child: LeadDetails(lead: lead, onDeleted: () => Navigator.of(context).pop()),
-      ),
+    body: StreamBuilder(
+      stream: _lead,
+      initialData: widget.lead,
+      builder: (context, snapshot) {
+        // Deleted, perhaps from another device
+        final lead = snapshot.data;
+        if (lead == null) {
+          return const EmptyNote(icon: Icons.delete_outline_rounded, title: 'This lead was deleted', message: 'Go back to see the others.');
+        }
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: LeadDetails(lead: lead, onDeleted: () => Navigator.of(context).pop()),
+          ),
+        );
+      },
     ),
   );
 }
@@ -76,6 +96,8 @@ class _LeadDetailsState extends State<LeadDetails> {
     final deleted = await attempt(context, () => context.read<Backend>().deleteLead(_lead.id), failure: 'The lead was not deleted');
     if (deleted && mounted) widget.onDeleted();
   }
+
+  void _edit() => Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => LeadEditorPage(lead: _lead)));
 
   void _copy(String text, String what) {
     Clipboard.setData(ClipboardData(text: text));
@@ -135,6 +157,7 @@ class _LeadDetailsState extends State<LeadDetails> {
                   icon: Icon(Icons.more_horiz_rounded, color: colors.slate),
                   onSelected: (action) => action(),
                   itemBuilder: (context) => [
+                    PopupMenuItem(value: _edit, child: const Text('Edit lead')),
                     if (hasEmail) PopupMenuItem(value: () => _copy(request.email, 'Email'), child: const Text('Copy email')),
                     if (phone != null) PopupMenuItem(value: () => _copy(phone, 'Phone number'), child: const Text('Copy phone number')),
                     PopupMenuItem(
@@ -160,6 +183,7 @@ class _LeadDetailsState extends State<LeadDetails> {
                   _action(FaIcon(FontAwesomeIcons.whatsapp, size: 16), 'WhatsApp', 'https://wa.me/$digits'),
                   _action(const Icon(Icons.call_outlined, size: 18), 'Call', 'tel:${phone!.startsWith('+') ? '+' : ''}$digits'),
                 ],
+                _action(const Icon(Icons.edit_outlined, size: 18), 'Edit', null),
               ],
             ),
             const SizedBox(height: 24),
@@ -168,13 +192,11 @@ class _LeadDetailsState extends State<LeadDetails> {
               subtitle: 'Where this lead stands',
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: FilterTabs<LeadStatus>(
-                  options: [for (final status in LeadStatus.values) (status, status.label, null)],
-                  selected: _status,
-                  onSelected: _setStatus,
-                ),
+                child: StagePicker(selected: _status, onSelected: _setStatus),
               ),
             ),
+            const SizedBox(height: 16),
+            FollowUpPanel(lead: _lead, status: _status),
             const SizedBox(height: 16),
             Panel(
               title: 'Message',
@@ -229,8 +251,9 @@ class _LeadDetailsState extends State<LeadDetails> {
     );
   }
 
-  Widget _action(Widget icon, String label, String url) => OutlinedButton.icon(
-    onPressed: () => openUrl(context, url),
+  /// Opens [url], or the editor when there is none.
+  Widget _action(Widget icon, String label, String? url) => OutlinedButton.icon(
+    onPressed: url == null ? _edit : () => openUrl(context, url),
     style: OutlinedButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       side: BorderSide(color: context.colors.line, width: 1.5),

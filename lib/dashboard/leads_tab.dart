@@ -3,8 +3,45 @@ import 'package:flutter/material.dart';
 import '../models/lead.dart';
 import '../theme/app_theme.dart';
 import 'lead_editor_page.dart';
+import 'lead_follow_up.dart';
 import 'lead_page.dart';
 import 'ui.dart';
+
+/// Ways to narrow the list of leads.
+enum LeadView {
+  all('All'),
+  todo('To do'),
+  open('Open'),
+  won('Won'),
+  lost('Lost'),
+  nurture('Nurture');
+
+  final String label;
+
+  const LeadView(this.label);
+
+  bool matches(Lead lead, DateTime now) => switch (this) {
+    all => true,
+    todo => needsAction(lead, now),
+    open => lead.status.isActive,
+    won => lead.status == LeadStatus.won,
+    lost => lead.status == LeadStatus.lost,
+    nurture => lead.status == LeadStatus.nurture,
+  };
+
+  /// Overdue, due today, or open with no plan.
+  static bool needsAction(Lead lead, DateTime now) => lead.isOverdue(now) || lead.isDueToday(now) || lead.needsNextStep;
+
+  /// Most urgent first: by due day, then open leads with no plan, newest first.
+  static List<Lead> byUrgency(List<Lead> leads) => [...leads]
+    ..sort((a, b) {
+      final aDue = a.followUp.dueOn, bDue = b.followUp.dueOn;
+      if (aDue != null && bDue != null && aDue != bDue) return aDue.compareTo(bDue);
+      if ((aDue == null) != (bDue == null)) return aDue == null ? 1 : -1;
+      if (a.followUp.priority != b.followUp.priority) return a.followUp.priority.index.compareTo(b.followUp.priority.index);
+      return b.createdAt.compareTo(a.createdAt);
+    });
+}
 
 /// Requests sent from the site. On a wide screen the open lead shows beside the list.
 class LeadsTab extends StatefulWidget {
@@ -18,7 +55,7 @@ class LeadsTab extends StatefulWidget {
 
 class _LeadsTabState extends State<LeadsTab> {
   final _search = TextEditingController();
-  LeadStatus? _filter;
+  LeadView _view = LeadView.all;
   String _query = '';
   String? _selectedId;
 
@@ -36,14 +73,14 @@ class _LeadsTabState extends State<LeadsTab> {
     _search.clear();
     setState(() {
       _selectedId = id;
-      _filter = null;
+      _view = LeadView.all;
       _query = '';
     });
     messenger.showSnackBar(const SnackBar(content: Text('Lead added')));
   }
 
   bool _matches(Lead lead) {
-    if (_filter != null && lead.status != _filter) return false;
+    if (!_view.matches(lead, DateTime.now())) return false;
     if (_query.isEmpty) return true;
     final request = lead.request;
     return [
@@ -71,8 +108,9 @@ class _LeadsTabState extends State<LeadsTab> {
             actions: [FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Add lead'))],
             subtitle: all == null
                 ? 'Requests sent from your site'
-                : '${all.length} ${all.length == 1 ? 'request' : 'requests'}, '
-                      '${all.where((lead) => lead.status == LeadStatus.fresh).length} waiting for a reply',
+                : '${all.length} ${all.length == 1 ? 'lead' : 'leads'} · '
+                      '${all.where((lead) => lead.status.isActive).length} open · '
+                      '${all.where((lead) => lead.isOverdue(DateTime.now())).length} overdue',
           ),
         );
 
@@ -93,15 +131,16 @@ class _LeadsTabState extends State<LeadsTab> {
             action: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Add lead')),
           );
         } else {
-          final visible = all.where(_matches).toList();
+          final matching = all.where(_matches).toList();
+          final visible = _view == LeadView.todo ? LeadView.byUrgency(matching) : matching;
           final selected = split ? (all.where((lead) => lead.id == _selectedId).firstOrNull ?? visible.firstOrNull) : null;
           final list = _LeadList(
             leads: visible,
             all: all,
-            filter: _filter,
+            view: _view,
             search: _search,
             selectedId: selected?.id,
-            onFilter: (filter) => setState(() => _filter = filter),
+            onView: (view) => setState(() => _view = view),
             onSearch: (query) => setState(() => _query = query.trim().toLowerCase()),
             onOpen: (lead) => split
                 ? setState(() => _selectedId = lead.id)
@@ -161,10 +200,10 @@ class _LeadsTabState extends State<LeadsTab> {
 class _LeadList extends StatelessWidget {
   final List<Lead> leads;
   final List<Lead> all;
-  final LeadStatus? filter;
+  final LeadView view;
   final TextEditingController search;
   final String? selectedId;
-  final ValueChanged<LeadStatus?> onFilter;
+  final ValueChanged<LeadView> onView;
   final ValueChanged<String> onSearch;
   final ValueChanged<Lead> onOpen;
   final EdgeInsets padding;
@@ -172,10 +211,10 @@ class _LeadList extends StatelessWidget {
   const _LeadList({
     required this.leads,
     required this.all,
-    required this.filter,
+    required this.view,
     required this.search,
     required this.selectedId,
-    required this.onFilter,
+    required this.onView,
     required this.onSearch,
     required this.onOpen,
     required this.padding,
@@ -183,6 +222,9 @@ class _LeadList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final overdue = all.where((lead) => lead.isOverdue(now)).length;
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -193,14 +235,41 @@ class _LeadList extends StatelessWidget {
             children: [
               SearchField(controller: search, hint: 'Search name, email or message', onChanged: onSearch),
               const SizedBox(height: 12),
-              FilterTabs<LeadStatus?>(
+              FilterTabs<LeadView>(
                 options: [
-                  (null, 'All', all.length),
-                  for (final status in LeadStatus.values) (status, status.label, all.where((lead) => lead.status == status).length),
+                  for (final option in LeadView.values) (option, option.label, all.where((lead) => option.matches(lead, now)).length),
                 ],
-                selected: filter,
-                onSelected: onFilter,
+                selected: view,
+                onSelected: onView,
               ),
+              if (overdue > 0 && view != LeadView.todo) ...[
+                const SizedBox(height: 12),
+                Material(
+                  color: tint(context, colors.danger),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => onView(LeadView.todo),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline_rounded, size: 20, color: colors.danger),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '$overdue ${overdue == 1 ? 'follow-up is' : 'follow-ups are'} overdue',
+                              style: sans(14, colors.danger, weight: FontWeight.w600),
+                            ),
+                          ),
+                          Text('Show', style: sans(13.5, colors.danger, weight: FontWeight.w700)),
+                          Icon(Icons.chevron_right_rounded, size: 20, color: colors.danger),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -263,6 +332,13 @@ class _LeadRow extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                         ],
+                        if (lead.followUp.priority == LeadPriority.high) ...[
+                          Tooltip(
+                            message: 'High priority',
+                            child: Icon(Icons.flag_rounded, size: 16, color: colors.danger),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         Expanded(
                           child: Text(
                             lead.request.name,
@@ -277,6 +353,23 @@ class _LeadRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(lead.request.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13.5, colors.prose, height: 1.45)),
+                    if (nextStepSummary(context, lead) case (final text, final color, final icon)) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(icon, size: 15, color: color),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: sans(12.5, color, weight: FontWeight.w600, height: 1.3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 6,

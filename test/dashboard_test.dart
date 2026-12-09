@@ -1,4 +1,5 @@
 import 'package:cv_web_app/dashboard/lead_editor_page.dart';
+import 'package:cv_web_app/dashboard/lead_follow_up.dart';
 import 'package:cv_web_app/dashboard/leads_tab.dart';
 import 'package:cv_web_app/dashboard/login_page.dart';
 import 'package:cv_web_app/dashboard/overview_tab.dart';
@@ -206,6 +207,18 @@ void main() {
         id: 'l$i',
         status: LeadStatus.values[i % 3],
         createdAt: _now.subtract(Duration(hours: i * 20)),
+        // The lists compare with the real clock
+        followUp: switch (i) {
+          0 => LeadFollowUp(
+            priority: LeadPriority.high,
+            nextAction: 'Send proposal',
+            dueOn: LeadFollowUp.dayOf(DateTime.now()).subtract(const Duration(days: 2)),
+            notes: 'Wants Arabic and English',
+          ),
+          1 => LeadFollowUp(nextAction: 'Schedule call', dueOn: LeadFollowUp.dayOf(DateTime.now())),
+          3 => LeadFollowUp(nextAction: 'Follow up', dueOn: LeadFollowUp.dayOf(DateTime.now()).add(const Duration(days: 4))),
+          _ => const LeadFollowUp(),
+        },
         request: LeadDraft(
           name: ['Sara Ahmed', 'Omar', 'A person with a very long name indeed', 'Lina', 'Karim', 'Noor'][i],
           email: 'person$i@example.com',
@@ -240,6 +253,23 @@ void main() {
       expect(find.text('Add lead'), findsOneWidget);
       // Side by side on wide screens, the first lead open
       expect(find.text('Reply by email'), width >= 1440 ? findsOneWidget : findsNothing);
+      expect(find.text('Save next step'), width >= 1440 ? findsOneWidget : findsNothing);
+      expect(find.textContaining('Overdue since'), findsWidgets);
+      expect(find.text('No next step planned'), findsWidgets);
+      // The banner leads to the follow-ups that need doing, most urgent first
+      await tester.tap(find.text('1 follow-up is overdue'));
+      await tester.pump();
+      expect(find.text('1 follow-up is overdue'), findsNothing);
+      final names = tester
+          .widgetList<Text>(
+            find.byWidgetPredicate((widget) => widget is Text && RegExp(r'^(Sara Ahmed|Omar|Lina|Karim)$').hasMatch(widget.data ?? '')),
+          )
+          .map((text) => text.data)
+          .toList();
+      expect(names.take(2), ['Sara Ahmed', 'Omar']);
+      expect(names, isNot(contains('Lina')));
+      await tester.tap(find.text('All').first);
+      await tester.pump();
       await tester.enterText(find.byType(TextField).first, 'omar');
       await tester.pump();
       expect(find.text('Sara Ahmed'), findsNothing);
@@ -249,6 +279,12 @@ void main() {
     testWidgets('projects list lays out at ${width}px', (tester) async {
       await pumpScreen(tester, size, ProjectsTab(projects: AsyncSnapshot.withData(ConnectionState.active, bundledProjects)));
       expect(find.text('Add project'), findsOneWidget);
+      expect(find.byType(ProjectStatusMenu), findsWidgets);
+      await tester.tap(find.byType(ProjectStatusMenu).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Delivered'), findsWidgets);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Hidden'));
       await tester.pump();
       expect(find.text('No matching projects'), findsOneWidget);
@@ -297,5 +333,157 @@ void main() {
     final lead = Lead.fromJson('x', {...draft.toJson(), 'status': 'contacted'}, _now);
     expect(lead.request.source, 'WhatsApp');
     expect(lead.status, LeadStatus.contacted);
+  });
+
+  testWidgets('editing a lead starts from its details and keeps old answers', (tester) async {
+    final lead = Lead(
+      id: 'x',
+      status: LeadStatus.contacted,
+      createdAt: _now,
+      request: const LeadDraft(
+        name: 'Sara',
+        email: 'sara@example.com',
+        message: 'A booking app for my clinic',
+        budget: 'An answer no longer offered',
+        projectName: 'HostN',
+      ),
+    );
+    await pumpScreen(tester, const Size(1440, 900), LeadEditorPage(lead: lead));
+    expect(find.text('Edit Sara'), findsOneWidget);
+    expect(find.text('Save changes'), findsOneWidget);
+    expect(find.text('sara@example.com'), findsOneWidget);
+    expect(find.text('An answer no longer offered'), findsOneWidget);
+    // A lead from the site's form says so, rather than taking a source it never had
+    expect(find.text("Your site's form"), findsOneWidget);
+  });
+
+  group('project status', () {
+    Project make({bool inProgress = false, ProjectStatus? status, List<String> links = const []}) => Project(
+      id: 'p',
+      name: 'P',
+      category: 'Other',
+      platform: 'Android',
+      summary: '',
+      description: '',
+      colorHex: '#2563EB',
+      links: links,
+      inProgress: inProgress,
+      chosenStatus: status,
+    );
+
+    test('falls back to the old flags when no status was chosen', () {
+      expect(make(inProgress: true).stage, ProjectStatus.inProgress);
+      expect(make().stage, ProjectStatus.delivered);
+    });
+
+    test('a chosen status wins, even without a store link', () {
+      final project = make(inProgress: true, status: ProjectStatus.live);
+      expect(project.isLive, isTrue);
+      expect(project.isInProgress, isFalse);
+      expect(project.status, 'Live');
+    });
+
+    test('the chosen status survives saving and loading', () {
+      final saved = make(status: ProjectStatus.live).toJson();
+      expect(saved['status'], 'live');
+      expect(Project.fromJson('p', saved).stage, ProjectStatus.live);
+      expect(ProjectStatus.parse('nonsense'), isNull);
+    });
+  });
+
+  group('lead follow-ups', () {
+    final today = DateTime(2026, 12, 9);
+    Lead make(LeadStatus status, {DateTime? due, String? action}) => Lead(
+      id: 'f',
+      status: status,
+      createdAt: today,
+      request: const LeadDraft(name: 'Sara', email: 'sara@example.com', message: 'A booking app'),
+      followUp: LeadFollowUp(nextAction: action, dueOn: due),
+    );
+
+    test('only open leads go overdue, from the day after they were due', () {
+      final now = DateTime(2026, 12, 9, 18);
+      expect(make(LeadStatus.contacted, due: DateTime(2026, 12, 8), action: 'Follow up').isOverdue(now), isTrue);
+      expect(make(LeadStatus.contacted, due: today, action: 'Follow up').isOverdue(now), isFalse);
+      expect(make(LeadStatus.contacted, due: today, action: 'Follow up').isDueToday(now), isTrue);
+      expect(make(LeadStatus.won, due: DateTime(2026, 12, 1)).isOverdue(now), isFalse);
+      expect(make(LeadStatus.nurture, due: DateTime(2026, 12, 1)).isOverdue(now), isFalse);
+    });
+
+    test('open leads without an action or a day need a next step', () {
+      expect(make(LeadStatus.fresh).needsNextStep, isTrue);
+      expect(make(LeadStatus.qualified, action: 'Request requirements').needsNextStep, isTrue);
+      expect(make(LeadStatus.qualified, action: 'Request requirements', due: today).needsNextStep, isFalse);
+      expect(make(LeadStatus.lost).needsNextStep, isFalse);
+    });
+
+    test('old statuses still load, and only real stages are offered', () {
+      expect(LeadStatus.parse('closed'), LeadStatus.closed);
+      expect(LeadStatus.parse('call'), LeadStatus.callBooked);
+      expect(LeadStatus.parse(null), LeadStatus.fresh);
+      expect(LeadStatus.offered, isNot(contains(LeadStatus.closed)));
+      expect(LeadStatus.closed.isFinished, isTrue);
+    });
+
+    test('follow-up fields load from stored data', () {
+      final due = DateTime(2026, 12, 12, 9, 30);
+      final lead = Lead.fromJson(
+        'x',
+        {
+          'name': 'Sara',
+          'email': 'sara@example.com',
+          'message': 'Hi',
+          'status': 'proposal',
+          'priority': 'high',
+          'nextAction': 'Check proposal',
+          'followUpAt': due,
+          'notes': 'Decision on Friday',
+          'lastContactAt': today,
+        },
+        today,
+        readTime: (value) => value is DateTime ? value : null,
+      );
+      expect(lead.status, LeadStatus.proposal);
+      expect(lead.followUp.priority, LeadPriority.high);
+      expect(lead.followUp.dueOn, DateTime(2026, 12, 12));
+      expect(lead.followUp.notes, 'Decision on Friday');
+      expect(lead.lastContactAt, today);
+      expect(Lead.fromJson('y', const {}, today).followUp.priority, LeadPriority.normal);
+    });
+
+    test('the most urgent leads come first', () {
+      final list = LeadView.byUrgency([
+        make(LeadStatus.fresh),
+        make(LeadStatus.contacted, due: today, action: 'Call'),
+        make(LeadStatus.contacted, due: DateTime(2026, 12, 2), action: 'Follow up'),
+      ]);
+      expect(list.map((lead) => lead.followUp.dueOn), [DateTime(2026, 12, 2), today, null]);
+    });
+
+    testWidgets('the next step saves only once something changed, and asks why a lead was lost', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget panel(LeadStatus status) => MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: FollowUpPanel(lead: make(LeadStatus.contacted), status: status),
+          ),
+        ),
+      );
+      await tester.pumpWidget(panel(LeadStatus.contacted));
+      FilledButton save() =>
+          tester.widget<FilledButton>(find.ancestor(of: find.text('Save next step'), matching: find.byType(FilledButton)));
+      expect(save().onPressed, isNull);
+      expect(find.text('Why it was lost'), findsNothing);
+      await tester.tap(find.text('Send proposal'));
+      await tester.tap(find.text('Tomorrow'));
+      await tester.pump();
+      expect(save().onPressed, isNotNull);
+      expect(find.textContaining('Send proposal'), findsWidgets);
+      await tester.pumpWidget(panel(LeadStatus.lost));
+      expect(find.text('Why it was lost'), findsOneWidget);
+    });
   });
 }

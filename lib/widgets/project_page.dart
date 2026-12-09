@@ -179,7 +179,7 @@ class _Hero extends StatelessWidget {
                 AppIcon(project, size: 64),
                 Text(project.category, style: sans(16, colors.slate, weight: FontWeight.w600)),
                 if (project.isLive) const LiveBadge(),
-                if (project.inProgress)
+                if (project.isInProgress)
                   Pill('In progress', color: colors.progress, background: colors.progressBackground, weight: FontWeight.w600),
               ],
             ),
@@ -205,7 +205,7 @@ class _Hero extends StatelessWidget {
             order: 4,
             child: project.stores.isNotEmpty
                 ? Wrap(spacing: 10, runSpacing: 10, children: [for (final store in project.stores) _StoreButton(store)])
-                : project.inProgress
+                : project.isInProgress
                 ? const SizedBox.shrink()
                 : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

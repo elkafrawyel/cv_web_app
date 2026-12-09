@@ -200,9 +200,14 @@ class InitialsAvatar extends StatelessWidget {
 (Color, Color) statusColors(BuildContext context, LeadStatus status) {
   final colors = context.colors;
   return switch (status) {
-    LeadStatus.fresh => (accentOf(context), tint(context, accentOf(context))),
-    LeadStatus.contacted => (colors.progress, colors.progressBackground),
-    LeadStatus.closed => (colors.live, colors.liveBackground),
+    LeadStatus.fresh || LeadStatus.qualified => (accentOf(context), tint(context, accentOf(context))),
+    LeadStatus.contacted ||
+    LeadStatus.replied ||
+    LeadStatus.callBooked ||
+    LeadStatus.proposal => (colors.progress, colors.progressBackground),
+    LeadStatus.won => (colors.live, colors.liveBackground),
+    LeadStatus.lost => (colors.danger, tint(context, colors.danger)),
+    LeadStatus.nurture || LeadStatus.closed => (colors.slate, tint(context, colors.slate)),
   };
 }
 

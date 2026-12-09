@@ -208,7 +208,7 @@ class _FeaturedCard extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          if (project.inProgress)
+                          if (project.isInProgress)
                             const Pill(
                               'In progress',
                               size: 11.5,

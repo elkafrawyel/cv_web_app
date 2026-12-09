@@ -63,7 +63,9 @@ class _DashboardHomePageState extends State<DashboardHomePage> {
       builder: (context, leads) => StreamBuilder(
         stream: _projects,
         builder: (context, projects) {
-          final newLeads = leads.data?.where((lead) => lead.status == LeadStatus.fresh).length ?? 0;
+          // New requests plus follow-ups that are overdue
+          final now = DateTime.now();
+          final newLeads = leads.data?.where((lead) => lead.status == LeadStatus.fresh || lead.isOverdue(now)).length ?? 0;
           final body = IndexedStack(
             index: _tab.index,
             children: [

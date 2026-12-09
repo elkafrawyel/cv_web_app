@@ -4,11 +4,15 @@ import '../data/backend.dart';
 import '../models/lead.dart';
 import '../theme/app_theme.dart';
 import 'feedback.dart';
+import 'lead_follow_up.dart';
 import 'ui.dart';
 
-/// Adds a lead that came in some other way than the site's form. Pops with the new lead's id.
+/// Adds a lead that came in some other way than the site's form, or edits [lead] when given.
+/// Pops with the lead's id once saved.
 class LeadEditorPage extends StatefulWidget {
-  const LeadEditorPage({super.key});
+  final Lead? lead;
+
+  const LeadEditorPage({super.key, this.lead});
 
   @override
   State<LeadEditorPage> createState() => _LeadEditorPageState();
@@ -16,17 +20,20 @@ class LeadEditorPage extends StatefulWidget {
 
 class _LeadEditorPageState extends State<LeadEditorPage> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _phone = TextEditingController();
-  final _company = TextEditingController();
-  final _message = TextEditingController();
+  late final Lead? _original = widget.lead;
+  late final LeadDraft? _request = _original?.request;
+  late final _name = TextEditingController(text: _request?.name);
+  late final _email = TextEditingController(text: _request?.email);
+  late final _phone = TextEditingController(text: _request?.phone);
+  late final _company = TextEditingController(text: _request?.company);
+  late final _message = TextEditingController(text: _request?.message);
 
-  String? _source = leadSources.first;
-  String? _need;
-  String? _budget;
-  String? _timeline;
-  var _status = LeadStatus.fresh;
+  // Leads from the site's form have no source; they keep none unless one is picked
+  late String? _source = _original == null ? leadSources.first : _request!.source;
+  late String? _need = _request?.need;
+  late String? _budget = _request?.budget;
+  late String? _timeline = _request?.timeline;
+  late var _status = _original?.status ?? LeadStatus.fresh;
   bool _edited = false;
   bool _saving = false;
 
@@ -53,13 +60,19 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       budget: _budget,
       timeline: _timeline,
       source: _source,
+      // Not editable here, but kept
+      projectName: _request?.projectName,
     );
-    String? id;
-    final saved = await attempt(
-      context,
-      () async => id = await context.read<Backend>().addLead(draft, _status),
-      failure: 'The lead was not saved',
-    );
+    final original = _original;
+    String? id = original?.id;
+    final saved = await attempt(context, () async {
+      final backend = context.read<Backend>();
+      if (original == null) {
+        id = await backend.addLead(draft, _status);
+      } else {
+        await backend.updateLead(original.id, draft, _status);
+      }
+    }, failure: original == null ? 'The lead was not saved' : 'The changes were not saved');
     if (!mounted) return;
     setState(() => _saving = false);
     if (!saved) return;
@@ -74,7 +87,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Discard this lead?'),
+        title: Text(_original == null ? 'Discard this lead?' : 'Discard your changes?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Discard')),
@@ -97,7 +110,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       icon: _saving
           ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: colors.onButton))
           : const Icon(Icons.check_rounded, size: 20),
-      label: const Text('Add lead'),
+      label: Text(_original == null ? 'Add lead' : 'Save changes'),
     );
 
     return PopScope(
@@ -114,7 +127,12 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
           return Scaffold(
             appBar: AppBar(
               titleSpacing: 0,
-              title: Text('New lead', style: sans(17, colors.ink, weight: FontWeight.w600)),
+              title: Text(
+                _original == null ? 'New lead' : 'Edit ${_original.request.name}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: sans(17, colors.ink, weight: FontWeight.w600),
+              ),
               actions: [if (!narrow) saveButton, const SizedBox(width: 16)],
             ),
             bottomNavigationBar: narrow ? SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: saveButton) : null,
@@ -127,7 +145,9 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
                 padding: EdgeInsets.fromLTRB(side, narrow ? 8 : 20, side, 40),
                 children: [
                   Text(
-                    'For requests that reached you outside your site, so every lead is in one place.',
+                    _original == null
+                        ? 'For requests that reached you outside your site, so every lead is in one place.'
+                        : 'Fix their details or add what you learned since.',
                     style: sans(14.5, colors.slate, height: 1.5),
                   ),
                   gap,
@@ -160,7 +180,14 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
                           ),
                         ),
                         _field(_company, 'Company', limit: LeadDraft.companyLimit, icon: Icons.business_rounded),
-                        _dropdown('Came in through', leadSources, _source, (value) => _source = value, allowNone: false),
+                        _dropdown(
+                          'Came in through',
+                          leadSources,
+                          _source,
+                          (value) => _source = value,
+                          // Only a lead from the site can be set back to it
+                          none: _original != null && _request!.source == null ? 'Your site\'s form' : null,
+                        ),
                       ],
                     ),
                   ),
@@ -190,8 +217,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
                     subtitle: 'Where this lead stands now',
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: FilterTabs<LeadStatus>(
-                        options: [for (final status in LeadStatus.values) (status, status.label, null)],
+                      child: StagePicker(
                         selected: _status,
                         onSelected: (status) => setState(() {
                           _status = status;
@@ -252,26 +278,29 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     ),
   );
 
-  Widget _dropdown(String label, List<String> options, String? value, ValueSetter<String?> onChanged, {bool allowNone = true}) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: DropdownButtonFormField<String?>(
-      value: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        if (allowNone)
-          DropdownMenuItem(
-            value: null,
-            child: Text('Not set', style: TextStyle(color: context.colors.slate)),
-          ),
-        for (final option in options) DropdownMenuItem(value: option, child: Text(option)),
-      ],
-      onChanged: _saving
-          ? null
-          : (selected) => setState(() {
-              onChanged(selected);
-              _edited = true;
-            }),
-    ),
-  );
+  /// [none] names the empty choice; without it there is none.
+  Widget _dropdown(String label, List<String> options, String? value, ValueSetter<String?> onChanged, {String? none = 'Not set'}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: DropdownButtonFormField<String?>(
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [
+            if (none != null)
+              DropdownMenuItem(
+                value: null,
+                child: Text(none, style: TextStyle(color: context.colors.slate)),
+              ),
+            // Keeps an answer that is no longer among the choices
+            for (final option in {...options, ?value}) DropdownMenuItem(value: option, child: Text(option)),
+          ],
+          onChanged: _saving
+              ? null
+              : (selected) => setState(() {
+                  onChanged(selected);
+                  _edited = true;
+                }),
+        ),
+      );
 }
