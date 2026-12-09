@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../config/profile.dart';
 import '../theme/app_theme.dart';
@@ -202,7 +202,11 @@ class _Portrait extends StatelessWidget {
           tag: WelcomePopup.portraitTag,
           child: Avatar(size: size),
         ),
-        Positioned(right: size * 0.01, bottom: size * 0.01, child: const _WavingHand()),
+        Positioned(
+          right: -size * 0.04,
+          bottom: -size * 0.02,
+          child: _WavingHand(size: size * 0.36),
+        ),
       ],
     );
   }
@@ -268,30 +272,56 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => old.progress != progress;
 }
 
-/// Waves a few times, then rests.
-class _WavingHand extends StatelessWidget {
-  const _WavingHand();
+/// A waving hand that waves again every few seconds. Google's Noto emoji, Apache License 2.0.
+class _WavingHand extends StatefulWidget {
+  final double size;
+
+  const _WavingHand({required this.size});
+
+  @override
+  State<_WavingHand> createState() => _WavingHandState();
+}
+
+class _WavingHandState extends State<_WavingHand> with SingleTickerProviderStateMixin {
+  // Waves for the first 40% of each loop, then rests
+  late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 4500));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    context.reduceMotion ? _loop.stop() : _loop.repeat();
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
-      width: 50,
-      height: 50,
-      alignment: Alignment.center,
+      width: widget.size,
+      height: widget.size,
+      padding: EdgeInsets.all(widget.size * 0.17),
       decoration: BoxDecoration(
-        color: const Color(0xFFFF9500),
+        color: context.colors.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: context.colors.surface, width: 3),
+        border: Border.all(color: context.colors.line),
+        boxShadow: [BoxShadow(color: context.colors.shadow.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))],
       ),
-      child: TweenAnimationBuilder(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 4000),
-        builder: (context, progress, child) => Transform.rotate(
-          angle: 0.45 * math.sin(progress * 10 * math.pi) * (1 - progress),
-          alignment: Alignment.bottomCenter,
-          child: child,
-        ),
-        child: const FaIcon(FontAwesomeIcons.solidHand, size: 22, color: Color(0xFF14213D)),
+      child: AnimatedBuilder(
+        animation: _loop,
+        builder: (context, child) {
+          final wave = (_loop.value / 0.4).clamp(0.0, 1.0);
+          // Swings from the wrist, a little less each time
+          return Transform.rotate(
+            angle: 0.42 * math.sin(wave * 6 * math.pi) * (1 - wave),
+            alignment: const Alignment(0.6, 0.8),
+            child: child,
+          );
+        },
+        child: SvgPicture.asset('assets/images/wave.svg', excludeFromSemantics: true),
       ),
     ),
   );

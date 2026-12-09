@@ -51,6 +51,8 @@ class SiteApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
+          themeAnimationDuration: AppTheme.switchDuration,
+          themeAnimationCurve: Curves.easeInOut,
           onGenerateRoute: _buildRoute,
           // Keeps the home page underneath when a project link is opened directly, so "back" works
           onGenerateInitialRoutes: (name) => [

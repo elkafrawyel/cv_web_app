@@ -6,6 +6,7 @@ import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'common.dart';
+import 'moving_background.dart';
 import 'reveal.dart';
 
 /// Places on the home page that links can point to.
@@ -49,6 +50,8 @@ class SiteScaffold extends StatefulWidget {
 class _SiteScaffoldState extends State<SiteScaffold> {
   final ViewportSignal _signal = ViewportSignal();
   final ValueNotifier<double> _progress = ValueNotifier(0);
+  // Keeps the page's state when text selection is switched on or off around it
+  final GlobalKey _contentKey = GlobalKey();
 
   @override
   void dispose() {
@@ -63,6 +66,13 @@ class _SiteScaffoldState extends State<SiteScaffold> {
       _signal.ping();
     }
     return false;
+  }
+
+  /// Lets visitors select and copy text with the mouse, like on any website. Only on the page in front:
+  /// pages underneath aren't laid out, and selection would try to measure their text.
+  Widget _selectable(BuildContext context, Widget content) {
+    final keyed = KeyedSubtree(key: _contentKey, child: content);
+    return ModalRoute.isCurrentOf(context) ?? true ? SelectionArea(child: keyed) : keyed;
   }
 
   @override
@@ -86,6 +96,8 @@ class _SiteScaffoldState extends State<SiteScaffold> {
         body: SizedBox.expand(
           child: Stack(
             children: [
+              // Stays put while the page scrolls over it
+              const Positioned.fill(child: MovingBackground()),
               Positioned.fill(
                 top: SiteScaffold.navHeight + MediaQuery.paddingOf(context).top,
                 // The metrics listener also catches content growing or shrinking without any scrolling
@@ -95,7 +107,7 @@ class _SiteScaffoldState extends State<SiteScaffold> {
                     onNotification: (notification) => _onScroll(notification.metrics, notification.depth),
                     child: SingleChildScrollView(
                       controller: widget.controller,
-                      child: Column(children: [...widget.children, const _Footer()]),
+                      child: _selectable(context, Column(children: [...widget.children, const _Footer()])),
                     ),
                   ),
                 ),
@@ -141,9 +153,9 @@ class _NavBar extends StatelessWidget {
     );
 
     return Container(
+      // See-through, so the moving background shows behind it
       decoration: BoxDecoration(
-        color: colors.paper,
-        border: Border(bottom: BorderSide(color: colors.line)),
+        border: Border(bottom: BorderSide(color: colors.line.withValues(alpha: 0.6))),
       ),
       child: SafeArea(
         bottom: false,
@@ -214,7 +226,25 @@ class _ThemeToggle extends StatelessWidget {
           side: BorderSide(color: context.colors.line, width: 1.5),
         ),
       ),
-      icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: context.colors.ink),
+      // The sun and moon turn as they swap
+      icon: AnimatedSwitcher(
+        duration: context.reduceMotion ? Duration.zero : AppTheme.switchDuration,
+        switchInCurve: Curves.easeOutBack,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => RotationTransition(
+          turns: Tween(begin: -0.25, end: 0.0).animate(animation),
+          child: ScaleTransition(
+            scale: animation,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+        ),
+        child: Icon(
+          isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          key: ValueKey(isDark),
+          size: 20,
+          color: context.colors.ink,
+        ),
+      ),
     );
   }
 }

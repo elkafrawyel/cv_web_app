@@ -20,6 +20,9 @@ class Project {
   final String description;
   final String colorHex;
   final List<String> links;
+
+  /// Image addresses, shown in a gallery on the project page.
+  final List<String> screenshots;
   final List<String> techStack;
   final bool inProgress;
 
@@ -39,6 +42,7 @@ class Project {
     required this.description,
     required this.colorHex,
     this.links = const [],
+    this.screenshots = const [],
     this.techStack = const [],
     this.inProgress = false,
     this.featured = false,
@@ -56,6 +60,7 @@ class Project {
     description: json['description'] as String? ?? '',
     colorHex: json['color'] as String? ?? '#2563EB',
     links: List<String>.from(json['links'] as List? ?? const []),
+    screenshots: List<String>.from(json['screenshots'] as List? ?? const []),
     techStack: List<String>.from(json['techStack'] as List? ?? const []),
     inProgress: json['inProgress'] as bool? ?? false,
     featured: json['featured'] as bool? ?? false,
@@ -71,6 +76,7 @@ class Project {
     'description': description,
     'color': colorHex,
     'links': links,
+    'screenshots': screenshots,
     'techStack': techStack,
     'inProgress': inProgress,
     'featured': featured,
@@ -86,7 +92,8 @@ class Project {
 
   String get builtWith => techStack.contains('Flutter') ? 'Flutter' : (techStack.firstOrNull ?? platform);
 
-  bool get isLive => !inProgress && links.isNotEmpty;
+  /// Released and listed on an app store.
+  bool get isLive => !inProgress && stores.any((store) => store.isStore);
 
   String get status => inProgress ? 'In progress' : (isLive ? 'Live' : 'Delivered');
 
@@ -110,12 +117,20 @@ class ProjectLink {
     _ => ('Website', 'Visit the', FontAwesomeIcons.globe),
   };
 
+  bool get isStore => const {'play.google.com', 'apps.apple.com', 'appgallery.huawei.com'}.contains(Uri.tryParse(url)?.host);
+
   String get label => _target.$1;
 
   String get prompt => _target.$2;
 
   IconData get icon => _target.$3;
 }
+
+/// Apps out on a store first, keeping the order within each group.
+List<Project> liveFirst(Iterable<Project> projects) => [
+  ...projects.where((project) => project.isLive),
+  ...projects.where((project) => !project.isLive),
+];
 
 /// "BirdEye POS" as "birdeye-pos". Falls back for names without Latin letters or digits.
 String slugify(String name) {

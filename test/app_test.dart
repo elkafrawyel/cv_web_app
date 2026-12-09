@@ -107,9 +107,9 @@ void main() {
       await tap(tester, find.widgetWithText(ChoicePill, 'TV & media'));
       expect(find.text('Molk'), findsNothing);
 
-      await tap(tester, find.text('KoraGoal'));
+      await tap(tester, find.text('KoraGoal').last);
       expect(find.text('Overview'), findsOneWidget);
-      expect(find.text('For Fans'), findsOneWidget);
+      expect(find.text('For fans'), findsOneWidget);
 
       await tester.tap(find.text('All apps'));
       await tester.pump();
@@ -174,7 +174,7 @@ void main() {
   testWidgets('asking for a quote from a project page starts the message', (tester) async {
     LeadDraft? sent;
     await pumpApp(tester, const Size(1440, 900), sendLead: (draft) async => sent = draft);
-    await tap(tester, find.text('KoraGoal'));
+    await tap(tester, find.text('KoraGoal').last);
     await tap(tester, find.text('Request a quote'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('I saw "KoraGoal"'), findsOneWidget);
@@ -208,6 +208,33 @@ void main() {
     expect(sent!.budget, isNull);
   });
 
+  test('only apps on a store count as live', () {
+    Project withLinks(List<String> links, {bool inProgress = false}) => Project(
+      id: 'x',
+      name: 'X',
+      category: 'Other',
+      platform: 'Android & iOS',
+      summary: '',
+      description: '',
+      colorHex: '#000000',
+      links: links,
+      inProgress: inProgress,
+    );
+    expect(withLinks(['https://apps.apple.com/eg/app/x/id1']).isLive, isTrue);
+    expect(withLinks(['https://appgallery.huawei.com/app/C1']).isLive, isTrue);
+    expect(withLinks(['https://github.com/x/y', 'https://example.com']).isLive, isFalse);
+    expect(withLinks(['https://play.google.com/store/apps/details?id=x'], inProgress: true).isLive, isFalse);
+  });
+
+  testWidgets('store apps show a live badge and their screenshots', (tester) async {
+    await pumpApp(tester, const Size(1440, 900));
+    expect(find.byType(LiveBadge), findsWidgets);
+    await tap(tester, find.text('HostN').last);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Screenshots'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('HostN screenshot 1 of')), findsOneWidget);
+  });
+
   test('project description is split into overview, groups and closing note', () {
     final details = ProjectDescription.parse('What it does.\n\nFeatures:\n- Fast checkout\n- Offline\n\nCloses well.');
     expect(details.overview, ['What it does.']);
@@ -227,9 +254,17 @@ void main() {
     Project find(String id) => bundledProjects.firstWhere((project) => project.id == id);
     expect(find('birdeye-pos').initials, 'BP');
     expect(find('souq-el-medical').initials, 'S');
-    expect(find('birdeye-pos').status, 'In progress');
+    expect(find('birdeye-pos').status, 'Live');
     expect(find('vpm-system').status, 'Live');
-    expect(find('tallam').status, 'Delivered');
+    expect(find('tallam').status, 'Live');
+    expect(find('amira-al-nasser').status, 'Delivered');
+  });
+
+  test('live apps come first and keep their order', () {
+    final sorted = liveFirst(bundledProjects);
+    final live = sorted.takeWhile((project) => project.isLive).toList();
+    expect(live, bundledProjects.where((project) => project.isLive).toList());
+    expect(sorted.skip(live.length).any((project) => project.isLive), isFalse);
   });
 
   test('tenure is computed from the period', () {

@@ -1,3 +1,4 @@
+import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -25,6 +26,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color danger;
   final Color shadow;
 
+  /// Strength of the moving clouds of color behind the first section.
+  final double glow;
+
   const AppColors({
     required this.paper,
     required this.surface,
@@ -43,6 +47,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.progressBackground,
     required this.danger,
     required this.shadow,
+    required this.glow,
   });
 
   static const light = AppColors(
@@ -63,6 +68,7 @@ class AppColors extends ThemeExtension<AppColors> {
     progressBackground: Color(0xFFFEF3C7),
     danger: Color(0xFFDC2626),
     shadow: Color(0x7314213D),
+    glow: 0.32,
   );
 
   static const dark = AppColors(
@@ -83,16 +89,43 @@ class AppColors extends ThemeExtension<AppColors> {
     progressBackground: Color(0x24FBBF24),
     danger: Color(0xFFF87171),
     shadow: Color(0xCC000000),
+    glow: 0.30,
   );
 
   @override
   AppColors copyWith() => this;
 
   @override
-  AppColors lerp(AppColors? other, double t) => other == null || t < 0.5 ? this : other;
+  AppColors lerp(AppColors? other, double t) {
+    if (other == null) return this;
+    // Blends every color, so switching between light and dark mode fades smoothly
+    return AppColors(
+      paper: Color.lerp(paper, other.paper, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      slate: Color.lerp(slate, other.slate, t)!,
+      line: Color.lerp(line, other.line, t)!,
+      prose: Color.lerp(prose, other.prose, t)!,
+      button: Color.lerp(button, other.button, t)!,
+      onButton: Color.lerp(onButton, other.onButton, t)!,
+      frame: Color.lerp(frame, other.frame, t)!,
+      screenTop: Color.lerp(screenTop, other.screenTop, t)!,
+      screenBottom: Color.lerp(screenBottom, other.screenBottom, t)!,
+      live: Color.lerp(live, other.live, t)!,
+      liveBackground: Color.lerp(liveBackground, other.liveBackground, t)!,
+      progress: Color.lerp(progress, other.progress, t)!,
+      progressBackground: Color.lerp(progressBackground, other.progressBackground, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      shadow: Color.lerp(shadow, other.shadow, t)!,
+      glow: lerpDouble(glow, other.glow, t)!,
+    );
+  }
 }
 
 abstract final class AppTheme {
+  /// How long switching between light and dark mode takes.
+  static const switchDuration = Duration(milliseconds: 500);
+
   static const whatsapp = Color(0xFF25D366);
   static const onWhatsapp = Color(0xFF0B3D20);
 

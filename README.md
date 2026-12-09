@@ -39,5 +39,7 @@ To sign in to the dashboard, add a user with an email and password in Authentica
 | `lib/data/backend.dart` | All Firebase access |
 | `firestore.rules` | Who can read and write what |
 
+The waving hand in the welcome popup (`assets/images/wave.svg`) is from Google's Noto Emoji, Apache License 2.0.
+
 The live Firebase project is `elkafrawy-portfolio`. Being signed in is not enough to open the dashboard: the user must
 also be listed in `admins`.

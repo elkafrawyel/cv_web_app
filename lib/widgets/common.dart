@@ -236,6 +236,42 @@ class ChoicePill extends StatelessWidget {
   }
 }
 
+/// Marks apps that are out on an app store.
+class LiveBadge extends StatelessWidget {
+  final double size;
+
+  const LiveBadge({super.key, this.size = 12.5});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      label: 'Live on the app stores',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: size * 0.7, vertical: size * 0.2),
+        decoration: BoxDecoration(
+          color: colors.liveBackground,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: colors.live.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: size * 0.5,
+              height: size * 0.5,
+              decoration: BoxDecoration(color: colors.live, shape: BoxShape.circle),
+            ),
+            SizedBox(width: size * 0.4),
+            Text('Live', style: sans(size, colors.live, weight: FontWeight.w700, height: 1.4)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Green "available" dot with a soft ring.
 class StatusDot extends StatelessWidget {
   final double size;

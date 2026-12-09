@@ -31,6 +31,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
   late final _description = TextEditingController(text: _original?.description);
   late final _tech = TextEditingController(text: _original?.techStack.join(', '));
   late final _links = TextEditingController(text: _original?.links.join('\n'));
+  late final _screenshots = TextEditingController(text: _original?.screenshots.join('\n'));
   late final _summary = TextEditingController(text: _original?.summary);
 
   late String _category = _original?.category ?? projectCategories.first;
@@ -42,7 +43,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
   bool _edited = false;
   bool _saving = false;
 
-  List<TextEditingController> get _controllers => [_name, _summary, _description, _tech, _links];
+  List<TextEditingController> get _controllers => [_name, _summary, _description, _tech, _links, _screenshots];
 
   @override
   void dispose() {
@@ -69,6 +70,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
       summary: _summary.text.trim(),
       colorHex: _color,
       links: _linesOf(_links.text),
+      screenshots: _linesOf(_screenshots.text),
       techStack: _tech.text.split(',').map((tech) => tech.trim()).where((tech) => tech.isNotEmpty).toList(),
       inProgress: _inProgress,
       featured: _featured,
@@ -195,6 +197,14 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
                   'Store links',
                   lines: 2,
                   helper: 'One per line. Google Play, App Store, AppGallery, GitHub or a website',
+                  keyboard: TextInputType.url,
+                  validator: _validateLinks,
+                ),
+                _field(
+                  _screenshots,
+                  'Screenshot links',
+                  lines: 3,
+                  helper: 'One image link per line, shown in a gallery on the project page',
                   keyboard: TextInputType.url,
                   validator: _validateLinks,
                 ),

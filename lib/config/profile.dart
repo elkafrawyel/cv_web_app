@@ -2,7 +2,7 @@
 abstract final class Profile {
   static const name = 'Mahmoud ElKafrawy';
   static const role = 'Senior Flutter Developer';
-  static const experience = '$role with 8+ years of experience';
+  static const experience = '$role with 9+ years of experience';
   static const greeting = 'Hi, I\'m Mahmoud. Welcome!';
   static const welcome =
       'Got an app in mind, or a seat to fill on your team? You\'re one message away. '

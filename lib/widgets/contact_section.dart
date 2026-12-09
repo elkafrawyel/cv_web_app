@@ -69,7 +69,8 @@ class ContactSection extends StatelessWidget {
       margin: EdgeInsets.only(top: isSmall ? 72 : 96),
       padding: const EdgeInsets.symmetric(vertical: 80),
       decoration: BoxDecoration(
-        color: colors.surface,
+        // Lets the page's moving background show through a little
+        color: colors.surface.withValues(alpha: 0.75),
         border: Border.symmetric(horizontal: BorderSide(color: colors.line)),
       ),
       child: Wrapped(

@@ -28,8 +28,8 @@ class _ProjectsSectionState extends State<ProjectsSection> {
         ? 2
         : 1;
 
-    final featured = [...?projects?.where((project) => project.featured)];
-    final more = [...?projects?.where((project) => !project.featured)];
+    final featured = liveFirst(projects?.where((project) => project.featured) ?? const []);
+    final more = liveFirst(projects?.where((project) => !project.featured) ?? const []);
     final categories = {
       ...projectCategories.where((category) => more.any((project) => project.category == category)),
       // Categories typed into the database by hand
@@ -130,7 +130,19 @@ class _ShelfItem extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(project.name, style: sans(16, colors.ink, weight: FontWeight.w600)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            project.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(16, colors.ink, weight: FontWeight.w600),
+                          ),
+                        ),
+                        if (project.isLive) ...[const SizedBox(width: 8), const LiveBadge(size: 11)],
+                      ],
+                    ),
                     Text(project.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13.8, colors.slate, height: 1.4)),
                   ],
                 ),
@@ -187,6 +199,7 @@ class _FeaturedCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (project.isLive) const Positioned(top: 14, left: 14, child: LiveBadge(size: 13.5)),
                     Positioned(
                       left: 14,
                       right: 14,

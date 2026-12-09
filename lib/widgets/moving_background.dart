@@ -5,20 +5,20 @@ import 'reveal.dart';
 
 /// Soft clouds of color and app-icon shapes drifting around behind the content.
 class MovingBackground extends StatelessWidget {
-  /// Blends the bottom edge into this color.
-  final Color fadeTo;
+  /// Blends the bottom edge into this color, when given.
+  final Color? fadeTo;
 
-  const MovingBackground({super.key, required this.fadeTo});
+  const MovingBackground({super.key, this.fadeTo});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDark;
+    final glow = context.colors.glow;
     return IgnorePointer(
       child: RepaintBoundary(
         child: AmbientMotion(
           builder: (context, seconds) => CustomPaint(
             size: Size.infinite,
-            painter: _BackgroundPainter(seconds, isDark: isDark, fadeTo: fadeTo),
+            painter: _BackgroundPainter(seconds, glow: glow, fadeTo: fadeTo),
           ),
         ),
       ),
@@ -55,10 +55,10 @@ class _BackgroundPainter extends CustomPainter {
   ];
 
   final Animation<double> seconds;
-  final bool isDark;
-  final Color fadeTo;
+  final double glow;
+  final Color? fadeTo;
 
-  _BackgroundPainter(this.seconds, {required this.isDark, required this.fadeTo}) : super(repaint: seconds);
+  _BackgroundPainter(this.seconds, {required this.glow, required this.fadeTo}) : super(repaint: seconds);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -69,7 +69,7 @@ class _BackgroundPainter extends CustomPainter {
 
     for (final cloud in _clouds) {
       final area = Rect.fromCircle(center: _position(cloud, size), radius: cloud.size * size.longestSide);
-      final color = cloud.color.withValues(alpha: isDark ? 0.30 : 0.22);
+      final color = cloud.color.withValues(alpha: glow);
       final shader = RadialGradient(
         colors: [
           color,
@@ -103,13 +103,16 @@ class _BackgroundPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final fade = Rect.fromLTRB(0, math.max(0, size.height - 140), size.width, size.height);
-    final shader = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [fadeTo.withValues(alpha: 0), fadeTo],
-    ).createShader(fade);
-    canvas.drawRect(fade, Paint()..shader = shader);
+    final fadeTo = this.fadeTo;
+    if (fadeTo != null) {
+      final fade = Rect.fromLTRB(0, math.max(0, size.height - 140), size.width, size.height);
+      final shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [fadeTo.withValues(alpha: 0), fadeTo],
+      ).createShader(fade);
+      canvas.drawRect(fade, Paint()..shader = shader);
+    }
     canvas.restore();
   }
 
@@ -121,5 +124,5 @@ class _BackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BackgroundPainter old) => old.isDark != isDark || old.fadeTo != fadeTo;
+  bool shouldRepaint(_BackgroundPainter old) => old.glow != glow || old.fadeTo != fadeTo;
 }

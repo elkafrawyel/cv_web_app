@@ -7,7 +7,6 @@ import '../data/project_store.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
-import 'moving_background.dart';
 import 'project_page.dart';
 import 'reveal.dart';
 import 'site_scaffold.dart';
@@ -22,34 +21,29 @@ class HeaderSection extends StatelessWidget {
 
     // Keeps the orbit rings and floating notes from spilling out of the section
     return ClipRect(
-      child: Stack(
-        children: [
-          Positioned.fill(child: MovingBackground(fadeTo: context.colors.paper)),
-          Padding(
-            padding: EdgeInsets.only(top: isSmall ? 40 : 72, bottom: isSmall ? 96 : 112),
-            child: Wrapped(
-              child: context.isWide
-                  ? const Row(
-                      children: [
-                        Expanded(flex: 11, child: _HeroCopy()),
-                        SizedBox(width: 64),
-                        Expanded(
-                          flex: 9,
-                          child: Align(alignment: Alignment.centerRight, child: _Stage()),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _HeroCopy(),
-                        SizedBox(height: isSmall ? 44 : 56),
-                        const Center(child: _Stage()),
-                      ],
+      child: Padding(
+        padding: EdgeInsets.only(top: isSmall ? 40 : 72, bottom: isSmall ? 96 : 112),
+        child: Wrapped(
+          child: context.isWide
+              ? const Row(
+                  children: [
+                    Expanded(flex: 11, child: _HeroCopy()),
+                    SizedBox(width: 64),
+                    Expanded(
+                      flex: 9,
+                      child: Align(alignment: Alignment.centerRight, child: _Stage()),
                     ),
-            ),
-          ),
-        ],
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _HeroCopy(),
+                    SizedBox(height: isSmall ? 44 : 56),
+                    const Center(child: _Stage()),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -269,7 +263,22 @@ class _Phone extends StatelessWidget {
             stops: const [0, 0.6],
           ),
         ),
-        child: EqualHeightGrid(columns: _columns, gap: 0, rowGap: isSmall ? 18 : 22, children: tiles),
+        child: Column(
+          children: [
+            EqualHeightGrid(columns: _columns, gap: 0, rowGap: isSmall ? 18 : 22, children: tiles),
+            SizedBox(height: isSmall ? 14 : 18),
+            ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _LiveDot(border: colors.screenTop, size: 12),
+                  const SizedBox(width: 6),
+                  Text('Live on the app stores', style: sans(12, colors.slate, weight: FontWeight.w500)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -277,7 +286,7 @@ class _Phone extends StatelessWidget {
   List<Widget> _buildTiles(BuildContext context, List<Project> projects, double iconSize) {
     final colors = context.colors;
     final hasMore = projects.length > _slots;
-    final sorted = [...projects.where((p) => p.featured), ...projects.where((p) => !p.featured)];
+    final sorted = liveFirst([...projects.where((p) => p.featured), ...projects.where((p) => !p.featured)]);
     final shown = sorted.take(hasMore ? _slots - 1 : _slots).toList();
 
     return [
@@ -288,6 +297,7 @@ class _Phone extends StatelessWidget {
             context,
             AppIcon(project, size: iconSize),
             project.name,
+            live: project.isLive,
             onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
           ),
         ),
@@ -320,14 +330,37 @@ class _Phone extends StatelessWidget {
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.27)),
   );
 
-  Widget _tile(BuildContext context, Widget icon, String label, {VoidCallback? onTap}) => HoverBuilder(
+  Widget _tile(BuildContext context, Widget icon, String label, {VoidCallback? onTap, bool live = false}) => HoverBuilder(
     builder: (context, hovered) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       hoverColor: Colors.transparent,
       child: Column(
         children: [
-          AnimatedSlide(offset: Offset(0, hovered ? -0.04 : 0), duration: const Duration(milliseconds: 150), child: icon),
+          AnimatedSlide(
+            offset: Offset(0, hovered ? -0.04 : 0),
+            duration: const Duration(milliseconds: 150),
+            child: live
+                ? Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      icon,
+                      // Like a notification dot: this app is out on the stores
+                      Positioned(
+                        top: -4,
+                        right: -4,
+                        child: Tooltip(
+                          message: 'Live on the app stores',
+                          child: Semantics(
+                            label: 'live',
+                            child: _LiveDot(border: context.colors.screenTop),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : icon,
+          ),
           const SizedBox(height: 7),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -340,6 +373,24 @@ class _Phone extends StatelessWidget {
           ),
         ],
       ),
+    ),
+  );
+}
+
+class _LiveDot extends StatelessWidget {
+  final Color border;
+  final double size;
+
+  const _LiveDot({required this.border, this.size = 16});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: const Color(0xFF22C55E),
+      shape: BoxShape.circle,
+      border: Border.all(color: border, width: size / 6),
     ),
   );
 }

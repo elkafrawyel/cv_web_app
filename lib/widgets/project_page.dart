@@ -11,6 +11,7 @@ import '../utils/launch.dart';
 import 'common.dart';
 import 'projects_section.dart';
 import 'reveal.dart';
+import 'screenshot_gallery.dart';
 import 'site_scaffold.dart';
 
 /// Everything about one project, at /work/{id}.
@@ -60,7 +61,7 @@ class ProjectPage extends StatelessWidget {
   List<Widget> _buildContent(BuildContext context, Project project, List<Project> all) {
     final story = _Story(project);
     final aside = Reveal(order: 1, child: _Aside(project));
-    final related = all.where((other) => other.category == project.category && other.id != project.id).take(4).toList();
+    final related = liveFirst(all.where((other) => other.category == project.category && other.id != project.id)).take(4).toList();
 
     return [
       _Hero(project),
@@ -68,6 +69,11 @@ class ProjectPage extends StatelessWidget {
         offset: const Offset(0, -34),
         child: Wrapped(child: Reveal(child: _Facts(project))),
       ),
+      if (project.screenshots.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        Wrapped(child: Reveal(child: ScreenshotGallery(project))),
+        const SizedBox(height: 40),
+      ],
       const SizedBox(height: 38),
       Wrapped(
         child: context.isWide
@@ -106,7 +112,6 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final color = project.color;
     final isWide = context.isWide;
 
@@ -118,7 +123,7 @@ class _Hero extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [mix(color, 0.16, colors.paper), colors.paper],
+            colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0)],
           ),
         ),
         child: Wrapped(
@@ -173,7 +178,7 @@ class _Hero extends StatelessWidget {
               children: [
                 AppIcon(project, size: 64),
                 Text(project.category, style: sans(16, colors.slate, weight: FontWeight.w600)),
-                if (project.isLive) Pill('Live', color: colors.live, background: colors.liveBackground, weight: FontWeight.w600),
+                if (project.isLive) const LiveBadge(),
                 if (project.inProgress)
                   Pill('In progress', color: colors.progress, background: colors.progressBackground, weight: FontWeight.w600),
               ],

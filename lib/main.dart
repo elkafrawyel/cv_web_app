@@ -12,6 +12,10 @@ import 'theme/app_theme.dart';
 /// The web build is the public portfolio; the Android and iOS builds are the private dashboard.
 const _isSite = kIsWeb;
 
+/// Shows the projects in the code instead of the online ones, to preview edits to them:
+/// flutter build web --dart-define=BUNDLED_PROJECTS=true
+const _bundledOnly = bool.fromEnvironment('BUNDLED_PROJECTS');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Loaded up front so a saved dark mode doesn't flash light first
@@ -26,8 +30,9 @@ Future<void> main() async {
   runApp(
     SiteApp(
       prefs: prefs,
-      createStore: () =>
-          ProjectStore(Stream.fromFuture(backend).asyncExpand((backend) => backend.watchPublishedProjects()), fallback: bundledProjects),
+      createStore: () => _bundledOnly
+          ? ProjectStore(Stream.value(const []), fallback: bundledProjects)
+          : ProjectStore(Stream.fromFuture(backend).asyncExpand((backend) => backend.watchPublishedProjects()), fallback: bundledProjects),
       sendLead: (draft) async => (await backend).sendLead(draft),
     ),
   );

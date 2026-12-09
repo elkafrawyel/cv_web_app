@@ -248,7 +248,6 @@ class _LeadFormState extends State<LeadForm> {
                 _phone,
                 limit: LeadDraft.phoneLimit,
                 optional: true,
-                hint: 'With country code',
                 autofill: AutofillHints.telephoneNumber,
                 keyboard: TextInputType.phone,
               ),

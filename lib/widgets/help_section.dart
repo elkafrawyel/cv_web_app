@@ -18,9 +18,9 @@ class HelpSection extends StatelessWidget {
         'One Flutter codebase for Android and iOS, from the first screens to the store listing. Maps, payments, offline mode and push notifications are things I\'ve shipped many times.',
       ),
       (
-        _backend,
-        'Backends and APIs',
-        'The server side your app needs: REST APIs, admin dashboards, login, payments and push notifications, built with Laravel or Firebase and ready to grow.',
+        _store,
+        'Websites and online stores',
+        'A fast website for your business, or a full online store with a product catalog, cart, online payment and an admin panel to manage your orders.',
       ),
       (
         _fix,
@@ -96,15 +96,25 @@ class HelpSection extends StatelessWidget {
 <path d="M30 74v10M25 79h10" ${_outline(const Color(0xFF8B5CF6), 3)}/>
 <circle cx="132" cy="88" r="4" fill="#06B6D4"/>''');
 
-  static String _backend(AppColors c) => _svg('''
-${[18, 46, 74].map((y) => '<rect x="14" y="$y" width="62" height="22" rx="6" fill="${_hex(c.surface)}" stroke="${_hex(c.ink)}" stroke-width="2.5"/>').join()}
-<circle cx="26" cy="29" r="3.5" fill="#34C759"/><circle cx="26" cy="57" r="3.5" fill="#2563EB"/><circle cx="26" cy="85" r="3.5" fill="#FF9500"/>
-<path d="M38 29h28M38 57h28M38 85h28" ${_outline(c.line, 4)}/>
-<path d="M78 57c18 0 18-20 36-20" stroke-dasharray="4 6" ${_outline(c.slate, 2)}/>
-<circle cx="96" cy="47" r="4" fill="#2563EB"/>
-<rect x="114" y="14" width="34" height="64" rx="8" ${_outline(c.ink)}/>
-<path d="M124 34l-4 5 4 5M138 34l4 5-4 5M133 32l-4 14" ${_outline(c.ink)}/>
-<rect x="118" y="56" width="26" height="10" rx="5" fill="#34C759"/>''');
+  // A shop page in a browser window, with a cart about to be checked out
+  static String _store(AppColors c) => _svg('''
+<rect x="8" y="10" width="120" height="92" rx="10" fill="${_hex(c.surface)}" stroke="${_hex(c.ink)}" stroke-width="2.5"/>
+<path d="M8 28h120" ${_outline(c.ink)}/>
+<circle cx="19" cy="19" r="2.5" fill="#EF4444"/><circle cx="28" cy="19" r="2.5" fill="#FF9500"/><circle cx="37" cy="19" r="2.5" fill="#34C759"/>
+<rect x="48" y="15" width="70" height="8" rx="4" fill="${_hex(c.line)}"/>
+<rect x="18" y="36" width="30" height="26" rx="5" fill="#2563EB"/>
+<rect x="53" y="36" width="30" height="26" rx="5" fill="#FF9500"/>
+<rect x="88" y="36" width="30" height="26" rx="5" fill="#8B5CF6"/>
+<rect x="18" y="67" width="22" height="5" rx="2.5" fill="${_hex(c.line)}"/>
+<rect x="53" y="67" width="22" height="5" rx="2.5" fill="${_hex(c.line)}"/>
+<rect x="88" y="67" width="22" height="5" rx="2.5" fill="${_hex(c.line)}"/>
+<rect x="18" y="78" width="16" height="9" rx="4.5" fill="#34C759"/>
+<rect x="53" y="78" width="16" height="9" rx="4.5" fill="#34C759"/>
+<rect x="88" y="78" width="16" height="9" rx="4.5" fill="#34C759"/>
+<circle cx="134" cy="88" r="20" fill="${_hex(c.button)}"/>
+<path d="M122 80h4l4 13h11l3-9h-16" ${_outline(c.onButton)}/>
+<circle cx="131" cy="98" r="1.8" fill="${_hex(c.onButton)}"/><circle cx="140" cy="98" r="1.8" fill="${_hex(c.onButton)}"/>
+<path d="M144 60v10M139 65h10" ${_outline(const Color(0xFF06B6D4), 3)}/>''');
 
   static String _fix(AppColors c) => _svg('''
 <rect x="40" y="6" width="56" height="108" rx="12" ${_outline(c.ink)}/>
