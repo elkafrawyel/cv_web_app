@@ -8,6 +8,7 @@ import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import 'home_page.dart';
 import 'login_page.dart';
+import 'push.dart';
 
 /// Private app for managing leads and the projects shown on the site.
 class DashboardApp extends StatelessWidget {
@@ -25,20 +26,37 @@ class DashboardApp extends StatelessWidget {
         builder: (context, snapshot) {
           final themeProvider = context.watch<ThemeProvider>();
           final connected = snapshot.data;
-          final app = MaterialApp(
-            title: 'Portfolio Dashboard',
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: themeProvider.mode,
-            debugShowCheckedModeBanner: false,
-            home: snapshot.hasError
+          Route<void> route() => MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/admin'),
+            builder: (_) => snapshot.hasError
                 ? StatusPage(title: 'Could not start Firebase', message: '${snapshot.error}')
                 : connected == null
                 ? const LoadingPage()
                 : const _AccessGate(),
           );
-          // Above the navigator, so pushed pages can reach it too
-          return connected == null ? app : Provider.value(value: connected, child: app);
+          final app = MaterialApp(
+            // Starts over once Firebase is ready, as the first page is only built once
+            key: ValueKey((connected != null, snapshot.hasError)),
+            title: 'Portfolio Dashboard',
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeProvider.mode,
+            debugShowCheckedModeBanner: false,
+            // Named, so the browser keeps showing /admin
+            onGenerateRoute: (_) => route(),
+            onGenerateInitialRoutes: (_) => [route()],
+          );
+          // Above the navigator, so pushed pages can reach them too
+          return connected == null
+              ? app
+              : MultiProvider(
+                  providers: [
+                    Provider.value(value: connected),
+                    Provider.value(value: prefs),
+                    ChangeNotifierProvider(create: (_) => PushService(connected, prefs)),
+                  ],
+                  child: app,
+                );
         },
       ),
     );

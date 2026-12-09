@@ -57,7 +57,7 @@ class _LeadPageState extends State<LeadPage> {
         actions: [IconButton(onPressed: _delete, tooltip: 'Delete lead', icon: const Icon(Icons.delete_outline_rounded))],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+        padding: readablePadding(context, top: 4, bottom: 40),
         children: [
           Text(request.name, style: display(30, colors.ink)),
           const SizedBox(height: 8),

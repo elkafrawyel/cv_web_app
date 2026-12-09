@@ -258,6 +258,9 @@ void main() {
     expect(find('vpm-system').status, 'Live');
     expect(find('tallam').status, 'Live');
     expect(find('amira-al-nasser').status, 'Delivered');
+    // Its store link and screenshots were of another app
+    expect(find('koragoal').links, isEmpty);
+    expect(find('koragoal').screenshots, isEmpty);
   });
 
   test('live apps come first and keep their order', () {

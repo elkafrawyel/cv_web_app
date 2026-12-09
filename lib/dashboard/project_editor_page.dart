@@ -158,7 +158,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
           ],
         ),
         bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          minimum: readablePadding(context, bottom: 12),
           child: FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save project')),
         ),
         body: Form(
@@ -167,7 +167,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
             if (!_edited) setState(() => _edited = true);
           },
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: readablePadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

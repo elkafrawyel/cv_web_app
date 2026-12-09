@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../firebase_options.dart';
 import '../models/lead.dart';
 import '../models/project.dart';
+import '../models/visit.dart';
 
 /// Everything the site and the dashboard need from Firebase.
 class Backend {
@@ -33,6 +34,15 @@ class Backend {
 
   CollectionReference<Map<String, dynamic>> get _leads => _db.collection('leads');
 
+  CollectionReference<Map<String, dynamic>> _visits(VisitKind kind) => _db.collection(switch (kind) {
+    VisitKind.visit => 'visits',
+    VisitKind.projectView => 'projectViews',
+  });
+
+  CollectionReference<Map<String, dynamic>> get _pushDevices => _db.collection('pushDevices');
+
+  DocumentReference<Map<String, dynamic>> get _alertSettings => _db.collection('settings').doc('alerts');
+
   // --- Site ---
 
   Stream<List<Project>> watchPublishedProjects() =>
@@ -43,7 +53,13 @@ class Backend {
     transaction.set(_leads.doc(), {...draft.toJson(), 'status': LeadStatus.fresh.value, 'createdAt': FieldValue.serverTimestamp()});
   }, maxAttempts: 1);
 
+  /// A plain write: it is sent in the background and needs no answer.
+  Future<void> recordVisit(VisitKind kind, Map<String, dynamic> data) =>
+      _visits(kind).add({...data, 'createdAt': FieldValue.serverTimestamp()});
+
   // --- Dashboard ---
+
+  String? get uid => _auth.currentUser?.uid;
 
   Stream<User?> get user => _auth.authStateChanges();
 
@@ -95,6 +111,45 @@ class Backend {
     return batch.commit();
   }
 
+  /// Newest first. Single-field queries, so no index is needed.
+  Stream<List<Visit>> watchVisits(VisitKind kind, DateTime since, {int limit = 5000}) => _visits(kind)
+      .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+      .orderBy('createdAt', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map(
+        (snapshot) => [
+          for (final doc in snapshot.docs)
+            Visit.fromJson(doc.id, kind, doc.data(), (doc.data()['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now()),
+        ],
+      );
+
+  /// Deletes up to [limit] records older than [before] and returns how many went.
+  Future<int> deleteVisitsBefore(VisitKind kind, DateTime before, {int limit = 400}) async {
+    final old = await _visits(kind).where('createdAt', isLessThan: Timestamp.fromDate(before)).limit(limit).get();
+    final batch = _db.batch();
+    for (final doc in old.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+    return old.size;
+  }
+
+  // --- Notifications ---
+
+  Stream<AlertSettings> watchAlertSettings() =>
+      _alertSettings.snapshots().map((snapshot) => AlertSettings.fromJson(snapshot.data() ?? const {}));
+
+  Future<void> saveAlertSettings(AlertSettings settings) => _alertSettings.set(settings.toJson());
+
+  /// Named after the token, so registering the same device twice keeps one record.
+  Future<void> savePushDevice(String token, {required String label}) =>
+      _pushDevices.doc(token).set({'uid': uid, 'label': label, 'updatedAt': FieldValue.serverTimestamp()});
+
+  Future<void> removePushDevice(String token) => _pushDevices.doc(token).delete();
+
+  Stream<int> watchPushDeviceCount() => _pushDevices.snapshots().map((snapshot) => snapshot.size);
+
   /// Sorted here rather than in the query, which would need a composite index.
   static List<Project> _toProjects(QuerySnapshot<Map<String, dynamic>> snapshot) {
     final projects = <Project>[];
@@ -107,4 +162,24 @@ class Backend {
     }
     return projects..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.name.compareTo(b.name));
   }
+}
+
+/// Which events send a push notification to the devices that turned them on.
+class AlertSettings {
+  final bool leads;
+  final bool visits;
+  final bool projectViews;
+
+  const AlertSettings({this.leads = true, this.visits = false, this.projectViews = false});
+
+  factory AlertSettings.fromJson(Map<String, dynamic> json) => AlertSettings(
+    leads: json['leads'] as bool? ?? true,
+    visits: json['visits'] as bool? ?? false,
+    projectViews: json['projectViews'] as bool? ?? false,
+  );
+
+  Map<String, dynamic> toJson() => {'leads': leads, 'visits': visits, 'projectViews': projectViews};
+
+  AlertSettings copyWith({bool? leads, bool? visits, bool? projectViews}) =>
+      AlertSettings(leads: leads ?? this.leads, visits: visits ?? this.visits, projectViews: projectViews ?? this.projectViews);
 }

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'config/profile.dart';
 import 'data/project_store.dart';
+import 'data/visit_tracker.dart';
+import 'models/projects_list.dart';
 import 'providers/theme_provider.dart';
 import 'theme/app_theme.dart';
 import 'widgets/about_section.dart';
@@ -23,7 +25,10 @@ class SiteApp extends StatelessWidget {
   final ProjectStore Function() createStore;
   final LeadSender sendLead;
 
-  const SiteApp({super.key, required this.prefs, required this.createStore, required this.sendLead});
+  /// Counts visits and project views. Null in tests.
+  final VisitTracker? tracker;
+
+  const SiteApp({super.key, required this.prefs, required this.createStore, required this.sendLead, this.tracker});
 
   static Route<void> _buildRoute(RouteSettings settings) => switch (Uri.parse(settings.name ?? '/').pathSegments) {
     ['work', final id] => MaterialPageRoute(
@@ -44,6 +49,13 @@ class SiteApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => createStore()),
         ChangeNotifierProvider(create: (_) => SiteNavigator()),
         Provider<LeadSender>.value(value: sendLead),
+        if (tracker case final tracker?)
+          Provider(
+            create: (context) => ProjectViewObserver(
+              tracker,
+              nameOf: (id) => (context.read<ProjectStore>().find(id) ?? bundledProjects.where((p) => p.id == id).firstOrNull)?.name,
+            ),
+          ),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, theme, _) => MaterialApp(
@@ -54,6 +66,7 @@ class SiteApp extends StatelessWidget {
           themeAnimationDuration: AppTheme.switchDuration,
           themeAnimationCurve: Curves.easeInOut,
           onGenerateRoute: _buildRoute,
+          navigatorObservers: [if (tracker != null) context.read<ProjectViewObserver>()],
           // Keeps the home page underneath when a project link is opened directly, so "back" works
           onGenerateInitialRoutes: (name) => [
             _buildRoute(const RouteSettings(name: '/')),

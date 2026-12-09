@@ -5,12 +5,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dashboard/dashboard_app.dart';
 import 'data/backend.dart';
 import 'data/project_store.dart';
+import 'data/visit_tracker.dart';
 import 'models/projects_list.dart';
 import 'site_app.dart';
 import 'theme/app_theme.dart';
 
-/// The web build is the public portfolio; the Android and iOS builds are the private dashboard.
-const _isSite = kIsWeb;
+/// The web build is the public portfolio, with the private dashboard at /admin.
+/// The Android and iOS builds are the dashboard only.
+bool get _isSite => kIsWeb && !isDashboardPath(Uri.base.path);
+
+bool isDashboardPath(String path) => path == '/admin' || path.startsWith('/admin/');
+
+/// Debug runs against the live project don't count as visits; against the emulators they do, to try it out.
+const _countVisits = !kDebugMode || bool.fromEnvironment('USE_EMULATORS');
 
 /// Shows the projects in the code instead of the online ones, to preview edits to them:
 /// flutter build web --dart-define=BUNDLED_PROJECTS=true
@@ -23,9 +30,10 @@ Future<void> main() async {
   final backend = Backend.connect();
   await loadFonts();
 
+  if (kIsWeb) usePathUrlStrategy();
   if (!_isSite) return runApp(DashboardApp(prefs: prefs, backend: backend));
 
-  usePathUrlStrategy();
+  final tracker = _countVisits ? VisitTracker(prefs, (kind, data) async => (await backend).recordVisit(kind, data)) : null;
   // Firebase connects in the background: the page must work even if it can't be reached
   runApp(
     SiteApp(
@@ -34,6 +42,8 @@ Future<void> main() async {
           ? ProjectStore(Stream.value(const []), fallback: bundledProjects)
           : ProjectStore(Stream.fromFuture(backend).asyncExpand((backend) => backend.watchPublishedProjects()), fallback: bundledProjects),
       sendLead: (draft) async => (await backend).sendLead(draft),
+      tracker: tracker,
     ),
   );
+  tracker?.recordVisit(Uri.base.path);
 }

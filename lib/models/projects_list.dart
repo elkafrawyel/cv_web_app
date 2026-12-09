@@ -885,7 +885,7 @@ With Sokia, giving is simple, transparent and makes sure every donation reaches 
     platform: 'Android (native)',
     summary: 'Football news, live scores and highlights, built natively for Android.',
     description: '''
-KoraGoal is a football app for fans, built natively for Android in Kotlin and live on Google Play. It brings the latest news, live scores, match updates and highlights together, so fans can follow their teams, leagues and players in one place.
+KoraGoal is a football app for fans, built natively for Android in Kotlin. It brings the latest news, live scores, match updates and highlights together, so fans can follow their teams, leagues and players in one place.
 
 From the Champions League to local leagues and international tournaments, it keeps fans up to date the moment something happens on the pitch.
 
@@ -904,17 +904,6 @@ Behind the scenes:
 
 KoraGoal keeps football fans ahead of the game with fast, reliable and engaging coverage.''',
     colorHex: '#16A34A',
-    links: ['https://play.google.com/store/apps/details?id=com.koraextra.app'],
-    screenshots: [
-      'https://play-lh.googleusercontent.com/xLEvk3pqQcg2oY0HBlSFgGcpv9onMHtdp4e1x-RE5wb9YsVUYSN1fe6YASD7M9NpX3GY34jsBvXbq_KrHgQe9RY=h900',
-      'https://play-lh.googleusercontent.com/cjVORs1Hz98H_O-3jsd5Titr5gQsaXroXu2k6TT9OIddHzZ9tZ5wyYRH80nlQSEelyUy5eR3lEMMe_L-2QobCg=h900',
-      'https://play-lh.googleusercontent.com/Da_yUOHfbRoJZfG_SVGsScinidNZWSlwhDH94A3gloLGdnOoVwudnseQHI9XD99qlvSWgo4UCJjAtQXeYhgf1NQ=h900',
-      'https://play-lh.googleusercontent.com/A2TfPvVCwMVtR2o4RGLbKpEjIiWOSImlObj_TPq__T_832OdMSlASx--9yRW5ceMOlf0y4B-d49ES9mXEuCL=h900',
-      'https://play-lh.googleusercontent.com/sVxRyWbc38DjnXPAkIWqSRWQ5MhQ8DgDamU90SkjphbeTCkjAqT0N19Pjl5uIBX65bZQflwNBXa0aTVrvMvt=h900',
-      'https://play-lh.googleusercontent.com/z5NDDwsuEDaOmfBKszleYx2cPr61IEkSF2clK9fAZXEez5zMTlCeHaa1WIef8ZVJ474mIENFZIuZzYfM4yC6zko=h900',
-      'https://play-lh.googleusercontent.com/tMb1emvc0bYUFAXHFhpWAnTbIxeZzXm2_PW-F_kp82GUiWLO9S3iJsnTIjwTb5VLwu7wer-7zpavJ1Ik7-z0DOI=h900',
-      'https://play-lh.googleusercontent.com/BAX-8FbjdFT4gRDAPfeoHiRDN0ahid11-uZGjrw6c3kyb_UslwKdKeziSCAq5w6nGfw_8IZmNqETXIFM1JKFOA=h900',
-    ],
     techStack: [
       'Kotlin',
       'Android SDK',

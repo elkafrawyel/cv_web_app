@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -66,4 +67,10 @@ class EmptyState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Side padding that keeps a page a readable width on a desktop browser.
+EdgeInsets readablePadding(BuildContext context, {double top = 8, double bottom = 24, double maxWidth = 760}) {
+  final side = math.max(20.0, (MediaQuery.sizeOf(context).width - maxWidth) / 2);
+  return EdgeInsets.fromLTRB(side, top, side, bottom);
 }

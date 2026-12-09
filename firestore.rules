@@ -31,6 +31,51 @@ service cloud.firestore {
         && request.resource.data.status in ['new', 'contacted', 'closed'];
     }
 
+    // Visitors record visits and project views but never read them back
+    match /visits/{id} {
+      allow create: if isValidVisit(request.resource.data, false);
+      allow read, delete: if isAdmin();
+    }
+
+    match /projectViews/{id} {
+      allow create: if isValidVisit(request.resource.data, true);
+      allow read, delete: if isAdmin();
+    }
+
+    // Devices that get push notifications, named after their messaging token
+    match /pushDevices/{token} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'label', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isText(request.resource.data.label, 0, 120)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /settings/alerts {
+      allow read: if isAdmin();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['leads', 'visits', 'projectViews'])
+        && request.resource.data.leads is bool
+        && request.resource.data.visits is bool
+        && request.resource.data.projectViews is bool;
+    }
+
+    function isValidVisit(visit, isProjectView) {
+      return visit.keys().hasOnly(['visitorId', 'countryCode', 'country', 'city', 'path', 'referrer', 'device', 'projectId', 'projectName', 'createdAt'])
+        && visit.keys().hasAll(['visitorId', 'countryCode', 'path', 'createdAt'])
+        && isText(visit.visitorId, 1, 64)
+        && (visit.countryCode == '' || visit.countryCode.matches('[A-Z]{2}'))
+        && isText(visit.get('country', ''), 0, 80)
+        && isText(visit.get('city', ''), 0, 80)
+        && isText(visit.path, 1, 200)
+        && isText(visit.get('referrer', ''), 0, 300)
+        && isText(visit.get('device', ''), 0, 20)
+        && (isProjectView ? isText(visit.get('projectId', ''), 1, 80) : !('projectId' in visit))
+        && isText(visit.get('projectName', ''), 0, 80)
+        && visit.createdAt == request.time;
+    }
+
     function isValidLead(lead) {
       return lead.keys().hasOnly(['name', 'email', 'message', 'need', 'budget', 'timeline', 'phone', 'company', 'projectName', 'status', 'createdAt'])
         && lead.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt'])
