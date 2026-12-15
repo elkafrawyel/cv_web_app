@@ -17,7 +17,16 @@ Future<bool> attempt(BuildContext context, Future<void> Function() action, {requ
   }
 }
 
-Future<bool> confirmDelete(BuildContext context, {required String title, required String message}) async =>
+Future<bool> confirmDelete(BuildContext context, {required String title, required String message}) =>
+    confirm(context, title: title, message: message, action: 'Delete', destructive: true);
+
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -27,8 +36,8 @@ Future<bool> confirmDelete(BuildContext context, {required String title, require
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Delete'),
+            style: destructive ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error) : null,
+            child: Text(action),
           ),
         ],
       ),

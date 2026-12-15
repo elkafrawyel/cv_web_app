@@ -107,6 +107,24 @@ class Project {
     'order': order,
   };
 
+  Project copyWith({String? description, List<String>? screenshots}) => Project(
+    id: id,
+    name: name,
+    category: category,
+    platform: platform,
+    summary: summary,
+    description: description ?? this.description,
+    colorHex: colorHex,
+    links: links,
+    screenshots: screenshots ?? this.screenshots,
+    techStack: techStack,
+    inProgress: inProgress,
+    chosenStatus: chosenStatus,
+    featured: featured,
+    published: published,
+    order: order,
+  );
+
   late final Color color = parseHexColor(colorHex);
 
   late final ProjectDescription details = ProjectDescription.parse(description);

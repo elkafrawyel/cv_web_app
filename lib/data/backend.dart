@@ -147,6 +147,22 @@ class Backend {
     return batch.commit();
   }
 
+  /// Copies the summary, description, links, screenshots and tech stack of each of [projects] onto the
+  /// record with the same id, keeping its name, order, status, visibility and featured flag.
+  Future<void> updateProjectDetails(Iterable<Project> projects) {
+    final batch = _db.batch();
+    for (final project in projects) {
+      batch.update(_projects.doc(project.id), {
+        'summary': project.summary,
+        'description': project.description,
+        'links': project.links,
+        'screenshots': project.screenshots,
+        'techStack': project.techStack,
+      });
+    }
+    return batch.commit();
+  }
+
   /// Stores the position of each project in [ordered], writing only the ones that moved.
   Future<void> reorderProjects(List<Project> ordered) {
     final batch = _db.batch();

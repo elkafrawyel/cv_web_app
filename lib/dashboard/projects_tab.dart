@@ -38,6 +38,35 @@ class _ProjectsTabState extends State<ProjectsTab> {
     if (mounted) setState(() => _importing = false);
   }
 
+  /// Built-in projects that already have a record online, so their details can be copied onto it.
+  static List<Project> _withDetails(List<Project> online) {
+    final ids = {for (final project in online) project.id};
+    return bundledProjects.where((project) => ids.contains(project.id)).toList();
+  }
+
+  Future<void> _updateDetails(List<Project> online) async {
+    final updates = _withDetails(online);
+    final go = await confirm(
+      context,
+      title: 'Update ${updates.length} projects?',
+      message:
+          'This replaces the summary, description, store links, screenshots and tech stack of each project with the '
+          'version built into the site. Changes you made to those fields here will be lost. '
+          'Names, order, status, visibility and featured projects stay as they are.',
+      action: 'Update',
+    );
+    if (!go || !mounted) return;
+    setState(() => _importing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final done = await attempt(
+      context,
+      () => context.read<Backend>().updateProjectDetails(updates),
+      failure: 'The details were not updated',
+    );
+    if (done) messenger.showSnackBar(SnackBar(content: Text('Updated the details of ${updates.length} projects')));
+    if (mounted) setState(() => _importing = false);
+  }
+
   void _reorder(List<Project> projects, int from, int to) {
     final ordered = [...projects];
     ordered.insert(to > from ? to - 1 : to, ordered.removeAt(from));
@@ -74,6 +103,12 @@ class _ProjectsTabState extends State<ProjectsTab> {
           ? 'The work shown on your site'
           : '$onSite on your site, ${projects.length - onSite} hidden',
       actions: [
+        if (projects != null && _withDetails(projects).isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: _importing ? null : () => _updateDetails(projects),
+            icon: const Icon(Icons.sync_rounded, size: 20),
+            label: Text(_importing ? 'Updating…' : 'Update details'),
+          ),
         if (projects != null && projects.isNotEmpty)
           FilledButton.icon(
             onPressed: () => _edit(projects),

@@ -171,6 +171,30 @@ void main() {
     expect(broken.projects, bundledProjects);
   });
 
+  test('an online project saved without screenshots shows the built-in ones', () async {
+    final birdeye = bundledProjects.firstWhere((p) => p.id == 'birdeye-pos');
+    final withNone = Project.fromJson(birdeye.id, {...birdeye.toJson(), 'screenshots': [], 'summary': 'Edited online'});
+    final store = ProjectStore(Stream.value([withNone]), fallback: bundledProjects);
+    await pumpEventQueue();
+    expect(store.projects!.single.screenshots, birdeye.screenshots);
+    expect(store.projects!.single.summary, 'Edited online');
+  });
+
+  test('the fuller description wins between the online and built-in ones', () async {
+    final birdeye = bundledProjects.firstWhere((p) => p.id == 'birdeye-pos');
+    final longer = '${birdeye.description}\n\nOne more line written in the dashboard.';
+    final store = ProjectStore(
+      Stream.value([
+        Project.fromJson(birdeye.id, {...birdeye.toJson(), 'description': 'An older, shorter text.'}),
+        Project.fromJson('vpm-system', {...bundledProjects[1].toJson(), 'description': longer}),
+      ]),
+      fallback: bundledProjects,
+    );
+    await pumpEventQueue();
+    expect(store.projects![0].description, birdeye.description);
+    expect(store.projects![1].description, longer);
+  });
+
   testWidgets('asking for a quote from a project page starts the message', (tester) async {
     LeadDraft? sent;
     await pumpApp(tester, const Size(1440, 900), sendLead: (draft) async => sent = draft);

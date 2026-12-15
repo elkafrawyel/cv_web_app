@@ -14,7 +14,7 @@ class ProjectStore extends ChangeNotifier {
   ProjectStore(Stream<List<Project>> source, {required this.fallback, Duration patience = const Duration(seconds: 6)}) {
     _timeout = Timer(patience, _useFallback);
     _subscription = source.listen(
-      (projects) => projects.isEmpty ? _set(fallback) : _set(projects),
+      (projects) => projects.isEmpty ? _set(fallback) : _set(projects.map(_withBuiltIn).toList()),
       onError: (Object error) {
         debugPrint('Could not load projects: $error');
         _useFallback();
@@ -26,6 +26,20 @@ class ProjectStore extends ChangeNotifier {
   List<Project>? get projects => _projects;
 
   Project? find(String id) => _projects?.where((project) => project.id == id).firstOrNull;
+
+  /// Fills an online project from the version built into the site: its screenshots when it has none,
+  /// and its description when that is the fuller one, as records imported earlier hold shorter text.
+  Project _withBuiltIn(Project project) {
+    final builtIn = fallback.where((p) => p.id == project.id).firstOrNull;
+    if (builtIn == null) return project;
+    final needsScreenshots = project.screenshots.isEmpty && builtIn.screenshots.isNotEmpty;
+    final needsDescription = builtIn.description.trim().length > project.description.trim().length;
+    if (!needsScreenshots && !needsDescription) return project;
+    return project.copyWith(
+      screenshots: needsScreenshots ? builtIn.screenshots : null,
+      description: needsDescription ? builtIn.description : null,
+    );
+  }
 
   void _useFallback() {
     if (_projects == null) _set(fallback);
