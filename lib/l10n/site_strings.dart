@@ -48,7 +48,9 @@ class SiteStrings {
   // Profile
 
   String get name => _t('Mahmoud ElKafrawy', 'محمود الكفراوي');
-  String get role => _t('Senior Flutter Developer', 'مطوّر Flutter أول');
+
+  /// The same in both languages.
+  String get role => 'Senior Flutter Developer';
   String get pageTitle => '$name — $role';
   String get experience => _t('$role with 9+ years of experience', '$role بخبرة تزيد على 9 سنوات');
   String get greeting => _t('Hi, I\'m Mahmoud. Welcome!', 'أهلًا، أنا محمود. مرحبًا بك!');
@@ -68,7 +70,7 @@ class SiteStrings {
   List<String> get about => isArabic
       ? const [
           'أنا مهندس حاسبات من جامعة المنصورة، أبني تطبيقات Android منذ 2016 وتطبيقات Flutter منذ 2020. '
-              'أعمل اليوم مطوّر Flutter أول في Birdeye، وأبني نظام نقاط البيع الخاص بهم.',
+              'أعمل اليوم في Birdeye بمسمى Senior Flutter Developer، وأبني نظام نقاط البيع الخاص بهم.',
           'خلال مسيرتي عملت مع وكالات وشركات منتجات ومع العملاء مباشرة: قدت فرقًا، ووجّهت مطورين مبتدئين، '
               'وتوليت تطبيقات من أول شاشة حتى نشرها على المتاجر. أهتم بالأجزاء التي لا يراها المستخدم: '
               'العمل دون إنترنت، والبنية النظيفة، وتطبيقات تبقى سريعة مهما كبرت.',
@@ -135,7 +137,7 @@ class SiteStrings {
           ),
           (
             'الانضمام إلى فريقك',
-            'تحتاج مطوّر Flutter أول لفترة؟ قدت فرقًا وراجعت الكود ووجّهت المطورين المبتدئين في وكالات وشركات منتجات.',
+            'تحتاج Senior Flutter Developer لفترة؟ قدت فرقًا وراجعت الكود ووجّهت المطورين المبتدئين في وكالات وشركات منتجات.',
           ),
         ]
       : const [
@@ -278,7 +280,6 @@ class SiteStrings {
   String position(String position) => !isArabic
       ? position
       : switch (position) {
-          'Senior Flutter Developer' => 'مطوّر Flutter أول',
           'Flutter Developer' => 'مطوّر Flutter',
           'Android & Flutter Developer' => 'مطوّر Android وFlutter',
           'Android Developer' => 'مطوّر Android',
@@ -344,8 +345,10 @@ class SiteStrings {
   String get budget => _t('Budget', 'الميزانية');
   String get timeline => _t('Timeline', 'المدة');
   String get tellMeAboutIt => _t('Tell me about it', 'أخبرني عنه');
-  String get hiringHint =>
-      _t('For example: a senior Flutter role, remote, starting next month.', 'مثلًا: وظيفة مطوّر Flutter أول، عن بُعد، تبدأ الشهر القادم.');
+  String get hiringHint => _t(
+    'For example: a senior Flutter role, remote, starting next month.',
+    'مثلًا: وظيفة Senior Flutter Developer، عن بُعد، تبدأ الشهر القادم.',
+  );
   String get projectHint => _t(
     'For example: a booking app for my clinic, with reminders and online payment.',
     'مثلًا: تطبيق حجوزات لعيادتي، مع تذكيرات ودفع إلكتروني.',
