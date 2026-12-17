@@ -5,9 +5,9 @@ import 'package:provider/provider.dart';
 import '../l10n/site_strings.dart';
 import '../data/project_store.dart';
 import '../models/project.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
-import 'project_page.dart';
 import 'reveal.dart';
 import 'site_scaffold.dart';
 import 'welcome_popup.dart';
@@ -296,7 +296,7 @@ class _Phone extends StatelessWidget {
             AppIcon(project, size: iconSize),
             project.name,
             live: project.isLive,
-            onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
+            onTap: () => SiteRouter.of(context).go(SiteLocation.project(project.id)),
           ),
         ),
       if (hasMore)

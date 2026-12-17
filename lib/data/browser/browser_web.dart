@@ -26,3 +26,29 @@ bool markedThisSession(String key) {
 }
 
 void setDocumentLanguage(String code) => web.document.documentElement?.setAttribute('lang', code);
+
+/// Goes back in the browser's history, as its back button does.
+void browserBack() => web.window.history.back();
+
+/// The description written in index.html, shown again on pages without their own.
+final String? _siteDescription = web.document.head?.querySelector('meta[name="description"]')?.getAttribute('content');
+
+/// Points search engines at the page's own address and describes it, for each page of the app.
+void setPageMeta({required String canonicalUrl, String? description}) {
+  final head = web.document.head;
+  if (head == null) return;
+  web.Element tag(String selector, String name, Map<String, String> attributes) {
+    final existing = head.querySelector(selector);
+    if (existing != null) return existing;
+    final created = web.document.createElement(name);
+    attributes.forEach((name, value) => created.setAttribute(name, value));
+    head.append(created);
+    return created;
+  }
+
+  final text = description ?? _siteDescription ?? '';
+  tag('link[rel="canonical"]', 'link', {'rel': 'canonical'}).setAttribute('href', canonicalUrl);
+  tag('meta[property="og:url"]', 'meta', {'property': 'og:url'}).setAttribute('content', canonicalUrl);
+  tag('meta[name="description"]', 'meta', {'name': 'description'}).setAttribute('content', text);
+  tag('meta[property="og:description"]', 'meta', {'property': 'og:description'}).setAttribute('content', text);
+}

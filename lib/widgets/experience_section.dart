@@ -23,7 +23,7 @@ class _ExperienceSectionState extends State<ExperienceSection> {
 
   void _toggle() {
     setState(() => _showAll = !_showAll);
-    if (!_showAll) context.read<SiteNavigator>().open(context, SiteSection.experience);
+    if (!_showAll) context.read<SiteNavigator>().scrollTo(SiteSection.experience);
   }
 
   @override

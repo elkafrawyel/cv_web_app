@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dashboard/dashboard_app.dart';
@@ -36,6 +37,10 @@ Future<void> main() async {
 
   if (kIsWeb) usePathUrlStrategy();
   if (!_isSite) return runApp(DashboardApp(prefs: prefs, backend: backend));
+
+  // Puts the page's text in the browser's page, hidden, so the browser's own find (Ctrl+F) and search engines can read it.
+  // Flutter otherwise draws all text on a canvas.
+  SemanticsBinding.instance.ensureSemantics();
 
   final tracker = _countVisits ? VisitTracker(prefs, (kind, data) async => (await backend).recordVisit(kind, data)) : null;
   // Firebase connects in the background: the page must work even if it can't be reached

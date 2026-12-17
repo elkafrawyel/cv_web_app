@@ -9,3 +9,9 @@ bool markedThisSession(String key) => false;
 
 /// Tells the browser, screen readers and translators which language the page is in.
 void setDocumentLanguage(String code) {}
+
+/// Goes back in the browser's history, as its back button does.
+void browserBack() {}
+
+/// Points search engines at the page's own address and describes it, for each page of the app.
+void setPageMeta({required String canonicalUrl, String? description}) {}

@@ -7,9 +7,11 @@ import '../data/project_store.dart';
 import '../l10n/site_strings.dart';
 import '../models/project.dart';
 import '../models/project_description.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'common.dart';
+import 'page_meta.dart';
 import 'projects_section.dart';
 import 'reveal.dart';
 import 'screenshot_gallery.dart';
@@ -21,17 +23,16 @@ class ProjectPage extends StatelessWidget {
 
   const ProjectPage({super.key, required this.projectId});
 
-  static String routeFor(Project project) => '/work/${project.id}';
-
   @override
   Widget build(BuildContext context) {
     final store = context.watch<ProjectStore>();
     final project = store.find(projectId);
     final strings = context.strings;
 
-    return Title(
+    return PageMeta(
       title: project == null ? strings.name : '${project.name} — ${strings.name}',
-      color: context.colors.ink,
+      path: '/work/$projectId',
+      description: project == null ? null : strings.summary(project),
       child: SiteScaffold(
         progressColor: project?.color,
         children: project != null
@@ -768,7 +769,7 @@ class _PreviousNext extends StatelessWidget {
 
     return SurfaceCard(
       hoverBorder: target.color,
-      onTap: () => Navigator.of(context).pushReplacementNamed(ProjectPage.routeFor(target)),
+      onTap: () => SiteRouter.of(context).go(SiteLocation.project(target.id)),
       child: Column(
         crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [

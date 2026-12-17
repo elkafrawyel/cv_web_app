@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../l10n/site_strings.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'moving_background.dart';
@@ -21,7 +22,7 @@ class WelcomePopup extends StatelessWidget {
   static Future<void> show(BuildContext context) {
     final still = context.reduceMotion;
     // A page route rather than a dialog: photos only fly between page routes
-    return Navigator.of(context).push(
+    return SiteRouter.of(context).showPopup(
       PageRouteBuilder<void>(
         opaque: false,
         barrierDismissible: true,

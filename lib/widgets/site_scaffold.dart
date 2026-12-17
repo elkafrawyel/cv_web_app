@@ -6,6 +6,7 @@ import '../config/profile.dart';
 import '../l10n/site_strings.dart';
 import '../providers/language_provider.dart';
 import '../providers/theme_provider.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'common.dart';
@@ -17,7 +18,12 @@ enum SiteSection { work, experience, about, contact }
 
 /// Takes visitors to a section of the home page, from any page.
 class SiteNavigator extends ChangeNotifier {
+  /// Where the home page scrolls to; null for the top.
   SiteSection? target;
+
+  /// Counts the times the visitor asked to open a section, so the form acts on each request
+  /// once, and not again when the browser's back and forward pass by the same section.
+  int requests = 0;
 
   /// Set when the visitor asks for something like an existing project.
   String? projectName;
@@ -25,11 +31,17 @@ class SiteNavigator extends ChangeNotifier {
   /// Whether the visitor came to the form to offer a job.
   bool hiring = false;
 
+  /// Opens [section] as a new page in the browser's history.
   void open(BuildContext context, SiteSection section, {String? projectName, bool hiring = false}) {
-    target = section;
+    requests++;
     this.hiring = hiring;
     if (projectName != null) this.projectName = projectName;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    SiteRouter.of(context).go(SiteLocation.home(section));
+  }
+
+  /// Scrolls the home page to [section], or to the top, without touching history.
+  void scrollTo(SiteSection? section) {
+    target = section;
     notifyListeners();
   }
 }
@@ -173,9 +185,7 @@ class _NavBar extends StatelessWidget {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: InkWell(
-                      onTap: () {
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                      },
+                      onTap: () => SiteRouter.of(context).go(const SiteLocation.home()),
                       borderRadius: BorderRadius.circular(6),
                       child: Text(
                         strings.name,

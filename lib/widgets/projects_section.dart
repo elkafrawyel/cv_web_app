@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import '../data/project_store.dart';
 import '../l10n/site_strings.dart';
 import '../models/project.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
-import 'project_page.dart';
 import 'reveal.dart';
 
 class ProjectsSection extends StatefulWidget {
@@ -122,7 +122,7 @@ class _ShelfItem extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
+        onTap: () => SiteRouter.of(context).go(SiteLocation.project(project.id)),
         hoverColor: colors.surface,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
@@ -182,7 +182,7 @@ class _FeaturedCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       radius: 24,
       hoverBorder: color,
-      onTap: () => Navigator.of(context).pushNamed(ProjectPage.routeFor(project)),
+      onTap: () => SiteRouter.of(context).go(SiteLocation.project(project.id)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

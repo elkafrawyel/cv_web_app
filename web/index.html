@@ -34,12 +34,13 @@
 
   <title>Mahmoud ElKafrawy — Senior Software Developer</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="canonical" href="https://elkafrawy-portfolio.web.app/">
 
   <!-- Open Graph (Facebook, LinkedIn, WhatsApp) -->
   <meta property="og:title" content="Mahmoud ElKafrawy — Senior Software Developer" />
   <meta property="og:description" content="Point of sale, parking, EV charging, attendance, bookings, shopping. 29 apps built for clients in Egypt and the Gulf since 2017, in Flutter and native Android." />
-  <meta property="og:image" content="https://m-elkafrawy.web.app/preview.jpg" />
-  <meta property="og:url" content="https://m-elkafrawy.web.app/" />
+  <meta property="og:image" content="https://elkafrawy-portfolio.web.app/preview.jpg" />
+  <meta property="og:url" content="https://elkafrawy-portfolio.web.app/" />
   <meta property="og:type" content="website" />
 
   <!-- Splash shown while Flutter loads, in the page colors so the hand-off is seamless -->
@@ -62,6 +63,15 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { #splash .ring { animation: none; } }
+
+    /* The page's text is also in the page, hidden, for the browser's find and search engines. Flutter hides all of it
+       behind a filter, which hides find's highlight too: this leaves only the text transparent, so the highlight shows
+       over the drawn text. */
+    #flt-semantic-node-0 { filter: none !important; }
+    flt-semantics, flt-semantics input, flt-semantics textarea { color: transparent !important; outline: none !important; }
+    flt-semantics input, flt-semantics textarea { background: transparent !important; border: none !important; }
+    flt-semantics { scrollbar-width: none; }
+    flt-semantics::-webkit-scrollbar { display: none; }
   </style>
 </head>
 <body>

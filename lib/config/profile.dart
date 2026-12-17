@@ -14,6 +14,9 @@ abstract final class Profile {
 
   static const emailUrl = 'mailto:$email';
   static const phoneUrl = 'tel:+201019744661';
+
+  /// Where the site is published.
+  static const siteUrl = 'https://elkafrawy-portfolio.web.app';
   static const githubUrl = 'https://github.com/elkafrawyel';
   static const linkedinUrl = 'https://www.linkedin.com/in/elkafrawel/';
   static const cvUrl = 'https://drive.google.com/file/d/1aNQ_5YnmMTcUKz_X0rt-sWelnTEPtWkN/view?usp=sharing';

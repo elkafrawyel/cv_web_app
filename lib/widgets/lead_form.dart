@@ -30,6 +30,7 @@ class _LeadFormState extends State<LeadForm> {
   final _confirmationFocus = FocusNode();
 
   late final SiteNavigator _navigator = context.read<SiteNavigator>();
+  int _handledRequests = 0;
   String? _need;
   String? _budget;
   String? _timeline;
@@ -54,6 +55,9 @@ class _LeadFormState extends State<LeadForm> {
   }
 
   void _onNavigate() {
+    // Only the visitor's own requests: not scrolling, nor passing the form again with back and forward
+    if (_navigator.requests == _handledRequests) return;
+    _handledRequests = _navigator.requests;
     if (_navigator.target != SiteSection.contact) return;
     if (_navigator.hiring) {
       if (_state == _SendState.sent) _reset();

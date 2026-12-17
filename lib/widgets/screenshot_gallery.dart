@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/site_strings.dart';
 import '../models/project.dart';
+import '../site_router.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -162,7 +163,7 @@ class _ScreenshotViewer extends StatefulWidget {
 
   const _ScreenshotViewer(this.project, this.initial);
 
-  static void show(BuildContext context, Project project, int index) => Navigator.of(context).push(
+  static void show(BuildContext context, Project project, int index) => SiteRouter.of(context).showPopup(
     PageRouteBuilder<void>(
       opaque: false,
       barrierDismissible: true,

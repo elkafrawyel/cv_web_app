@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:cv_web_app/data/project_store.dart';
 import 'package:cv_web_app/l10n/site_strings.dart';
 import 'package:cv_web_app/models/lead.dart';
@@ -12,6 +13,7 @@ import 'package:cv_web_app/widgets/lead_form.dart';
 import 'package:cv_web_app/widgets/site_scaffold.dart';
 import 'package:cv_web_app/widgets/welcome_popup.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -294,6 +296,88 @@ void main() {
     await tap(tester, find.text('Send request'));
     expect(sent!.need, hiringNeed);
     expect(sent!.budget, isNull);
+  });
+
+  group('browser history', () {
+    /// Plays the browser's part: keeps the entries the site reports, and goes back and forward through them.
+    late List<Map<Object?, Object?>> entries;
+    late int current;
+
+    void trackHistory(WidgetTester tester) {
+      entries = [];
+      current = -1;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.navigation, (call) async {
+        if (call.method != 'routeInformationUpdated') return null;
+        final entry = Map<Object?, Object?>.from(call.arguments as Map);
+        if (entry['replace'] == true && current >= 0) {
+          entries[current] = entry;
+        } else {
+          entries = [...entries.take(current + 1), entry];
+          current++;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.navigation, null));
+    }
+
+    String address() => entries[current]['uri'] as String;
+
+    Future<void> goBack(WidgetTester tester) async {
+      current--;
+      final entry = entries[current];
+      final message = const JSONMethodCodec().encodeMethodCall(
+        MethodCall('pushRouteInformation', {'location': entry['uri'], 'state': entry['state']}),
+      );
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage('flutter/navigation', message, (_) {});
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('sections and projects get their own address, and back returns through them', (tester) async {
+      trackHistory(tester);
+      await pumpApp(tester, const Size(1440, 900));
+      expect(address(), '/');
+
+      await tap(tester, find.widgetWithText(TextButton, 'Experience'));
+      expect(address(), '/experience');
+
+      await tap(tester, find.text('KoraGoal').last);
+      expect(address(), '/work/koragoal');
+      expect(find.text('Overview'), findsOneWidget);
+
+      await goBack(tester);
+      expect(address(), '/experience');
+      expect(find.text('Overview'), findsNothing);
+
+      await goBack(tester);
+      expect(address(), '/');
+      expect(tester.getTopLeft(find.byType(HeaderSection)).dy, lessThan(100));
+    });
+
+    testWidgets('back closes a popup before leaving the page', (tester) async {
+      trackHistory(tester);
+      await pumpApp(tester, const Size(1440, 900), closeWelcome: false);
+      expect(find.byType(WelcomePopup), findsOneWidget);
+      expect(entries, hasLength(2));
+
+      await goBack(tester);
+      expect(find.byType(WelcomePopup), findsNothing);
+      expect(address(), '/');
+    });
+
+    testWidgets('the address of a section opens the page there, without the welcome popup', (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue = '/contact';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await pumpApp(tester, const Size(1440, 900), closeWelcome: false);
+      expect(find.byType(WelcomePopup), findsNothing);
+      expect(tester.getTopLeft(find.text('Tell me what you need')).dy, inInclusiveRange(0, 900));
+    });
+  });
+
+  test('the sitemap lists every built-in project', () {
+    final sitemap = File('web/sitemap.xml').readAsStringSync();
+    final listed = RegExp(r'/work/([^<]+)</loc>').allMatches(sitemap).map((match) => match[1]).toSet();
+    expect(listed, {for (final project in bundledProjects) project.id});
   });
 
   test('only apps on a store count as live', () {
