@@ -12,7 +12,7 @@ final List<Project> bundledProjects = [
     description: '''
 BirdEye is a smart cashier and business management app for Saudi businesses, live on Google Play and the App Store. Retailers, restaurants, cafés, supermarkets, pharmacies and salons use it to run the whole counter: ringing up orders, taking payments, printing receipts and keeping stock in sync, on phones, tablets and dedicated POS devices.
 
-Everything lives on one cloud platform, from a single shop to many branches, and the app keeps selling when the internet drops, syncing back as soon as it is online again. I build it as a senior Flutter developer at Birdeye.
+Everything lives on one cloud platform, from a single shop to many branches, and the app keeps selling when the internet drops, syncing back as soon as it is online again. I build it as a senior software developer at Birdeye.
 
 At the counter:
 - Fast checkout with product search, barcode and QR scanning

@@ -3,7 +3,7 @@ import 'work_experience.dart';
 const List<WorkExperience> workExperiences = [
   WorkExperience(
     company: 'Birdeye',
-    position: 'Senior Flutter Developer',
+    position: 'Senior Software Developer',
     period: '10/2025 – Present',
     tags: ['Cairo, Egypt', 'Full-time'],
     description:
@@ -46,7 +46,7 @@ const List<WorkExperience> workExperiences = [
   ),
   WorkExperience(
     company: 'Kodepedia',
-    position: 'Senior Flutter Developer',
+    position: 'Senior Software Developer',
     period: '02/2025 – 10/2025',
     tags: ['Cairo, Egypt', 'Full-time'],
     description: 'Built scalable Flutter applications for Kodepedia clients.',
@@ -77,7 +77,7 @@ const List<WorkExperience> workExperiences = [
   ),
   WorkExperience(
     company: 'World Of Systems (WOSS)',
-    position: 'Senior Flutter Developer',
+    position: 'Senior Software Developer',
     period: '09/2023 – 02/2025',
     tags: ['Cairo, Egypt', 'Full-time'],
     description: 'Worked on enterprise Flutter applications for large-scale systems.',
@@ -105,7 +105,7 @@ const List<WorkExperience> workExperiences = [
   ),
   WorkExperience(
     company: 'Fabrica Creative Studio',
-    position: 'Senior Flutter Developer',
+    position: 'Senior Software Developer',
     period: '05/2022 – 09/2023',
     tags: ['Cairo, Egypt', 'Full-time'],
     description: 'Led Flutter projects for creative mobile app solutions.',

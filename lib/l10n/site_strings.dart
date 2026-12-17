@@ -50,7 +50,7 @@ class SiteStrings {
   String get name => _t('Mahmoud ElKafrawy', 'محمود الكفراوي');
 
   /// In English on the Arabic site too.
-  String get role => _t('Senior Flutter Developer', 'Senior Software Developer');
+  String get role => 'Senior Software Developer';
   String get pageTitle => '$name — $role';
   String get experience => _t('$role with 9+ years of experience', '$role بخبرة تزيد على 9 سنوات');
   String get greeting => _t('Hi, I\'m Mahmoud. Welcome!', 'أهلًا، أنا محمود. مرحبًا بك!');
@@ -77,7 +77,7 @@ class SiteStrings {
         ]
       : const [
           'I\'m a computer engineer from Mansoura University who has been building Android apps since 2016 and Flutter apps '
-              'since 2020. Today I\'m a senior Flutter developer at Birdeye, building their point-of-sale system.',
+              'since 2020. Today I\'m a senior software developer at Birdeye, building their point-of-sale system.',
           'Along the way I\'ve worked with agencies, product companies and directly with clients — leading teams, mentoring '
               'juniors and owning apps from the first screen to the store listing. I care about the parts users never see: '
               'offline support, clean architecture and apps that stay fast as they grow.',
@@ -155,7 +155,7 @@ class SiteStrings {
           ),
           (
             'Join your team',
-            'Need a senior Flutter developer for a while? I\'ve led teams, reviewed code and mentored juniors at agencies and product companies.',
+            'Need a senior software developer for a while? I\'ve led teams, reviewed code and mentored juniors at agencies and product companies.',
           ),
         ];
 
@@ -280,7 +280,6 @@ class SiteStrings {
   String position(String position) => !isArabic
       ? position
       : switch (position) {
-          'Senior Flutter Developer' => 'Senior Software Developer',
           'Flutter Developer' => 'مطوّر Flutter',
           'Android & Flutter Developer' => 'مطوّر Android وFlutter',
           'Android Developer' => 'مطوّر Android',
@@ -347,7 +346,7 @@ class SiteStrings {
   String get timeline => _t('Timeline', 'المدة');
   String get tellMeAboutIt => _t('Tell me about it', 'أخبرني عنه');
   String get hiringHint => _t(
-    'For example: a senior Flutter role, remote, starting next month.',
+    'For example: a senior software developer role, remote, starting next month.',
     'مثلًا: وظيفة Senior Software Developer، عن بُعد، تبدأ الشهر القادم.',
   );
   String get projectHint => _t(

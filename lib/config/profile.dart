@@ -1,7 +1,7 @@
 /// Personal details and links. The page copy, in English and Arabic, is in l10n/site_strings.dart.
 abstract final class Profile {
   static const name = 'Mahmoud ElKafrawy';
-  static const role = 'Senior Flutter Developer';
+  static const role = 'Senior Software Developer';
 
   static const tools = [
     'Flutter', 'Dart', 'Kotlin', 'Java', 'Android SDK', 'Firebase', 'REST APIs', 'GetX', 'Bloc', 'Provider', 'Hive', //
