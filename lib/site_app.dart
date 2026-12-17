@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'config/profile.dart';
 import 'data/project_store.dart';
 import 'data/visit_tracker.dart';
+import 'l10n/site_strings.dart';
 import 'models/projects_list.dart';
+import 'providers/language_provider.dart';
 import 'providers/theme_provider.dart';
 import 'theme/app_theme.dart';
 import 'widgets/about_section.dart';
@@ -46,6 +48,7 @@ class SiteApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+        ChangeNotifierProvider(create: (_) => LanguageProvider(prefs)),
         ChangeNotifierProvider(create: (_) => createStore()),
         ChangeNotifierProvider(create: (_) => SiteNavigator()),
         Provider<LeadSender>.value(value: sendLead),
@@ -57,9 +60,12 @@ class SiteApp extends StatelessWidget {
             ),
           ),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, theme, _) => MaterialApp(
-          title: '${Profile.name} — ${Profile.role}',
+      child: Consumer2<ThemeProvider, LanguageProvider>(
+        builder: (context, theme, language, _) => MaterialApp(
+          title: language.strings.pageTitle,
+          locale: language.locale,
+          supportedLocales: [for (final language in SiteLanguage.values) language.locale],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
@@ -124,7 +130,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Title(
-    title: '${Profile.name} — ${Profile.role}',
+    title: context.strings.pageTitle,
     color: context.colors.ink,
     child: SiteScaffold(
       children: [

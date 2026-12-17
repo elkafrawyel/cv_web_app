@@ -1,4 +1,5 @@
 import 'package:cv_web_app/data/project_store.dart';
+import 'package:cv_web_app/l10n/site_strings.dart';
 import 'package:cv_web_app/models/lead.dart';
 import 'package:cv_web_app/models/project.dart';
 import 'package:cv_web_app/models/project_description.dart';
@@ -8,17 +9,25 @@ import 'package:cv_web_app/site_app.dart';
 import 'package:cv_web_app/widgets/common.dart';
 import 'package:cv_web_app/widgets/header_section.dart';
 import 'package:cv_web_app/widgets/lead_form.dart';
+import 'package:cv_web_app/widgets/site_scaffold.dart';
 import 'package:cv_web_app/widgets/welcome_popup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  Future<void> pumpApp(WidgetTester tester, Size size, {bool dark = false, bool closeWelcome = true, LeadSender? sendLead}) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    Size size, {
+    bool dark = false,
+    bool closeWelcome = true,
+    bool arabic = false,
+    LeadSender? sendLead,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({'isDarkMode': dark});
+    SharedPreferences.setMockInitialValues({'isDarkMode': dark, if (arabic) 'language': 'ar'});
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       SiteApp(
@@ -32,7 +41,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     if (!closeWelcome) return;
-    await tester.tap(find.text('Just looking around'));
+    await tester.tap(find.text(arabic ? 'أتصفح فقط' : 'Just looking around'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
@@ -48,6 +57,35 @@ void main() {
       });
     }
   }
+
+  testWidgets('the language switch changes the language and saves it', (tester) async {
+    await pumpApp(tester, const Size(1440, 900));
+    expect(Directionality.of(tester.element(find.byType(HomePage))), TextDirection.ltr);
+
+    await tester.tap(find.byType(LanguageSwitch));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('أبرز أعمالي'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.byType(HomePage))), TextDirection.rtl);
+    expect((await SharedPreferences.getInstance()).getString('language'), 'ar');
+
+    await tester.tap(find.byType(LanguageSwitch));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Featured work'), findsOneWidget);
+  });
+
+  test('Arabic counts and time in a role', () {
+    const arabic = SiteStrings.arabic;
+    expect(arabic.moreAppsCount(1), 'تطبيق آخر');
+    expect(arabic.moreAppsCount(5), '5 تطبيقات أخرى');
+    expect(arabic.moreAppsCount(24), '24 تطبيقًا آخر');
+    final kodepedia = workExperiences.firstWhere((role) => role.company == 'Kodepedia');
+    expect(arabic.tenure(kodepedia), '8 أشهر');
+    expect(SiteStrings.english.tenure(kodepedia), '8 mos');
+    expect(directionOf('BirdEye is a smart cashier.'), TextDirection.ltr);
+    expect(directionOf('تطبيق BirdEye'), TextDirection.rtl);
+  });
 
   testWidgets('the welcome popup leads to the form', (tester) async {
     await pumpApp(tester, const Size(390, 844), closeWelcome: false);
@@ -117,6 +155,32 @@ void main() {
       expect(find.text('Overview'), findsNothing);
     });
   }
+
+  for (final size in const [Size(360, 740), Size(768, 1024), Size(1440, 900)]) {
+    testWidgets('lays out in Arabic at ${size.width.toInt()}px', (tester) async {
+      await pumpApp(tester, size, arabic: true);
+      expect(find.text('أبرز أعمالي'), findsOneWidget);
+      expect(Directionality.of(tester.element(find.byType(HomePage))), TextDirection.rtl);
+
+      // A project page, whose own text is in English
+      await tap(tester, find.text('KoraGoal').last);
+      expect(find.text('نظرة عامة'), findsOneWidget);
+      // In Arabic too
+      expect(find.text('للمشجعين'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Arabic form answers are saved in English', (tester) async {
+    LeadDraft? sent;
+    await pumpApp(tester, const Size(1440, 900), arabic: true, sendLead: (draft) async => sent = draft);
+    await tester.enterText(find.byKey(const ValueKey('Your name')), 'سارة');
+    await tester.enterText(find.byKey(const ValueKey('Email')), 'sara@example.com');
+    await tester.enterText(find.byKey(const ValueKey('Tell me about it')), 'تطبيق حجوزات لعيادتي');
+    await tap(tester, find.text('تطبيق جوال'));
+    await tap(tester, find.text('أرسل الطلب'));
+    expect(sent!.need, 'Mobile app');
+    expect(find.text('تم إرسال الطلب'), findsOneWidget);
+  });
 
   group('lead form', () {
     Future<void> fill(WidgetTester tester, String label, String text) => tester.enterText(find.byKey(ValueKey(label)), text);
@@ -274,6 +338,34 @@ void main() {
     }
   });
 
+  test('every bundled project is in Arabic, with the same features as in English', () {
+    List<int> shape(ProjectDescription details) => [for (final group in details.groups) group.items.length];
+    for (final project in bundledProjects) {
+      expect(project.summaryAr, isNotEmpty, reason: project.name);
+      expect(shape(project.detailsIn(arabic: true)), shape(project.details), reason: project.name);
+      expect(project.detailsIn(arabic: true).overview, isNotEmpty, reason: project.name);
+    }
+  });
+
+  test('an online project shows the built-in Arabic until its own is written', () async {
+    final birdeye = bundledProjects.firstWhere((p) => p.id == 'birdeye-pos');
+    final vpm = bundledProjects.firstWhere((p) => p.id == 'vpm-system');
+    final store = ProjectStore(
+      Stream.value([
+        Project.fromJson(birdeye.id, {...birdeye.toJson(), 'summaryAr': '', 'descriptionAr': ''}),
+        Project.fromJson(vpm.id, {...vpm.toJson(), 'summaryAr': 'ملخص من لوحة التحكم'}),
+      ]),
+      fallback: bundledProjects,
+    );
+    await pumpEventQueue();
+    expect(store.projects![0].summaryAr, birdeye.summaryAr);
+    expect(store.projects![0].descriptionAr, birdeye.descriptionAr);
+    expect(store.projects![1].summaryAr, 'ملخص من لوحة التحكم');
+    // English when nothing is written in Arabic
+    final plain = Project.fromJson('x', {'name': 'X', 'summary': 'English only'});
+    expect(plain.summaryIn(arabic: true), 'English only');
+  });
+
   test('icon letters and status come from the project', () {
     Project find(String id) => bundledProjects.firstWhere((project) => project.id == id);
     expect(find('birdeye-pos').initials, 'BP');
@@ -295,7 +387,7 @@ void main() {
   });
 
   test('tenure is computed from the period', () {
-    expect(workExperiences.firstWhere((role) => role.company == 'Kodepedia').tenure, '8 mos');
+    expect(workExperiences.firstWhere((role) => role.company == 'Kodepedia').span, (years: 0, months: 8));
     expect(workExperiences.first.isCurrent, isTrue);
   });
 }

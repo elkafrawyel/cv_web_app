@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
-import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../data/project_store.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
@@ -57,6 +57,7 @@ class _HeroCopy extends StatelessWidget {
     final colors = context.colors;
     final isSmall = context.isSmall;
     final titleSize = (context.screenWidth * 0.054).clamp(41.6, 67.2);
+    final strings = context.strings;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,8 +71,8 @@ class _HeroCopy extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(Profile.name, style: sans(17, colors.ink, weight: FontWeight.w600)),
-                    Text(Profile.experience, style: sans(15.2, colors.slate)),
+                    Text(strings.name, style: sans(17, colors.ink, weight: FontWeight.w600)),
+                    Text(strings.experience, style: sans(15.2, colors.slate)),
                   ],
                 ),
               ),
@@ -85,7 +86,7 @@ class _HeroCopy extends StatelessWidget {
             header: true,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: titleSize * 8),
-              child: Text(Profile.headline, style: display(titleSize, colors.ink, weight: FontWeight.w800, height: 1.08)),
+              child: Text(strings.headline, style: display(titleSize, colors.ink, weight: FontWeight.w800, height: 1.08)),
             ),
           ),
         ),
@@ -94,7 +95,7 @@ class _HeroCopy extends StatelessWidget {
           order: 2,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: Text(Profile.intro, style: sans(isSmall ? 17.6 : 20, colors.slate)),
+            child: Text(strings.intro, style: sans(isSmall ? 17.6 : 20, colors.slate)),
           ),
         ),
         SizedBox(height: isSmall ? 24 : 32),
@@ -106,11 +107,11 @@ class _HeroCopy extends StatelessWidget {
             children: [
               FilledButton(
                 onPressed: () => context.read<SiteNavigator>().open(context, SiteSection.contact),
-                child: const Text('Start a project'),
+                child: Text(strings.startProject),
               ),
               OutlinedButton(
                 onPressed: () => context.read<SiteNavigator>().open(context, SiteSection.contact, hiring: true),
-                child: const Text('Hire me'),
+                child: Text(strings.hireMe),
               ),
             ],
           ),
@@ -123,7 +124,7 @@ class _HeroCopy extends StatelessWidget {
             children: [
               const StatusDot(),
               const SizedBox(width: 6),
-              Text('Open to new projects and job offers', style: sans(15.2, colors.slate)),
+              Flexible(child: Text(strings.openToWork, style: sans(15.2, colors.slate))),
             ],
           ),
         ),
@@ -141,6 +142,7 @@ class _Stage extends StatelessWidget {
     final screen = context.screenWidth;
     final isSmall = context.isSmall;
     final colors = context.colors;
+    final strings = context.strings;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 400),
@@ -189,11 +191,7 @@ class _Stage extends StatelessWidget {
                   Positioned(
                     top: isSmall ? -14 : 40,
                     left: -left * width,
-                    child: float(
-                      const _Note(FontAwesomeIcons.cartShopping, Color(0xFF2563EB), 'Order #1042 paid', 'BirdEye POS, just now'),
-                      amplitude: 8,
-                      period: 6,
-                    ),
+                    child: float(_Note(FontAwesomeIcons.cartShopping, const Color(0xFF2563EB), strings.orderNote), amplitude: 8, period: 6),
                   ),
                   Positioned.fill(
                     left: null,
@@ -201,7 +199,7 @@ class _Stage extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: float(
-                        const _Note(FontAwesomeIcons.bolt, Color(0xFFFF9500), 'Charging complete', 'MegaPlug, 42 kWh delivered'),
+                        _Note(FontAwesomeIcons.bolt, const Color(0xFFFF9500), strings.chargingNote),
                         amplitude: 8,
                         period: 6,
                         phase: 0.3,
@@ -212,7 +210,7 @@ class _Stage extends StatelessWidget {
                     bottom: isSmall ? -10 : 36,
                     left: -left * 0.8 * width,
                     child: float(
-                      const _Note(FontAwesomeIcons.check, Color(0xFF06B6D4), 'Check-in recorded', 'Rassd, 08:57 AM'),
+                      _Note(FontAwesomeIcons.check, const Color(0xFF06B6D4), strings.checkInNote),
                       amplitude: 8,
                       period: 6,
                       phase: 0.6,
@@ -273,7 +271,7 @@ class _Phone extends StatelessWidget {
                 children: [
                   _LiveDot(border: colors.screenTop, size: 12),
                   const SizedBox(width: 6),
-                  Text('Live on the app stores', style: sans(12, colors.slate, weight: FontWeight.w500)),
+                  Text(context.strings.liveOnStores, style: sans(12, colors.slate, weight: FontWeight.w500)),
                 ],
               ),
             ),
@@ -317,7 +315,7 @@ class _Phone extends StatelessWidget {
               ),
               child: Text('+${projects.length - shown.length}', style: display(16, colors.ink)),
             ),
-            'More apps',
+            context.strings.moreApps,
             onTap: () => context.read<SiteNavigator>().open(context, SiteSection.work),
           ),
         ),
@@ -346,13 +344,13 @@ class _Phone extends StatelessWidget {
                     children: [
                       icon,
                       // Like a notification dot: this app is out on the stores
-                      Positioned(
+                      PositionedDirectional(
                         top: -4,
-                        right: -4,
+                        end: -4,
                         child: Tooltip(
-                          message: 'Live on the app stores',
+                          message: context.strings.liveOnStores,
                           child: Semantics(
-                            label: 'live',
+                            label: context.strings.live,
                             child: _LiveDot(border: context.colors.screenTop),
                           ),
                         ),
@@ -399,21 +397,23 @@ class _LiveDot extends StatelessWidget {
 class _Note extends StatelessWidget {
   final IconData icon;
   final Color color;
-  final String title;
-  final String detail;
 
-  const _Note(this.icon, this.color, this.title, this.detail);
+  /// Title and detail.
+  final (String, String) text;
+
+  const _Note(this.icon, this.color, this.text);
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isSmall = context.isSmall;
     final iconSize = isSmall ? 30.0 : 36.0;
+    final (title, detail) = text;
 
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Container(
-          padding: isSmall ? const EdgeInsets.fromLTRB(7, 7, 12, 7) : const EdgeInsets.fromLTRB(10, 10, 16, 10),
+          padding: isSmall ? const EdgeInsetsDirectional.fromSTEB(7, 7, 12, 7) : const EdgeInsetsDirectional.fromSTEB(10, 10, 16, 10),
           decoration: BoxDecoration(
             color: colors.surface.withValues(alpha: 0.95),
             borderRadius: BorderRadius.circular(isSmall ? 14 : 18),

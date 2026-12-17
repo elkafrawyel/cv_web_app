@@ -35,6 +35,8 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
   late final _links = TextEditingController(text: _original?.links.join('\n'));
   late final _screenshots = TextEditingController(text: _original?.screenshots.join('\n'));
   late final _summary = TextEditingController(text: _original?.summary);
+  late final _summaryAr = TextEditingController(text: _original?.summaryAr);
+  late final _descriptionAr = TextEditingController(text: _original?.descriptionAr);
 
   late String _category = _original?.category ?? projectCategories.first;
   late String _platform = _original?.platform ?? projectPlatforms.first;
@@ -45,7 +47,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
   bool _edited = false;
   bool _saving = false;
 
-  List<TextEditingController> get _controllers => [_name, _summary, _description, _tech, _links, _screenshots];
+  List<TextEditingController> get _controllers => [_name, _summary, _description, _summaryAr, _descriptionAr, _tech, _links, _screenshots];
 
   @override
   void dispose() {
@@ -70,6 +72,8 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
       category: _category,
       platform: _platform,
       summary: _summary.text.trim(),
+      summaryAr: _summaryAr.text.trim(),
+      descriptionAr: _descriptionAr.text.trim(),
       colorHex: _color,
       links: _linesOf(_links.text),
       screenshots: _linesOf(_screenshots.text),
@@ -194,6 +198,24 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
             'Start with a paragraph. End a line with ":" to start a feature group, and begin each feature with "- ". '
             'Text after the features becomes the closing note.',
         validator: _required('Enter a description'),
+      ),
+    );
+
+    final arabic = Panel(
+      title: 'Arabic',
+      subtitle: 'Shown on the Arabic site. Leave empty to show the English there too',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(_summaryAr, 'Summary in Arabic', lines: 2, limit: 200, rightToLeft: true),
+          _field(
+            _descriptionAr,
+            'Full description in Arabic',
+            lines: 10,
+            rightToLeft: true,
+            helper: 'The same format as the English one: a line ending in ":" starts a feature group, and each feature begins with "- ".',
+          ),
+        ],
       ),
     );
 
@@ -359,14 +381,14 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: Column(children: [basics, gap, story, gap, media])),
+                          Expanded(child: Column(children: [basics, gap, story, gap, arabic, gap, media])),
                           const SizedBox(width: 24),
                           SizedBox(width: 360, child: Column(children: [previewPanel, gap, visibility, gap, color])),
                         ],
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [previewPanel, gap, basics, gap, visibility, gap, color, gap, story, gap, media],
+                        children: [previewPanel, gap, basics, gap, visibility, gap, color, gap, story, gap, arabic, gap, media],
                       ),
               ),
             ),
@@ -423,6 +445,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
     int? limit,
     String? helper,
     TextInputType? keyboard,
+    bool rightToLeft = false,
     String? Function(String?)? validator,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 20),
@@ -434,6 +457,7 @@ class _ProjectEditorPageState extends State<ProjectEditorPage> {
       maxLines: lines == 1 ? 1 : null,
       maxLength: limit,
       keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
+      textDirection: rightToLeft ? TextDirection.rtl : null,
       autocorrect: keyboard != TextInputType.url,
       decoration: InputDecoration(labelText: label, alignLabelWithHint: true, helperText: helper, helperMaxLines: 4, counterText: ''),
       validator: validator,

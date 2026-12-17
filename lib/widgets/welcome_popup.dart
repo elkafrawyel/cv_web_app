@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
-import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'moving_background.dart';
@@ -25,7 +25,7 @@ class WelcomePopup extends StatelessWidget {
       PageRouteBuilder<void>(
         opaque: false,
         barrierDismissible: true,
-        barrierLabel: 'Close the welcome message',
+        barrierLabel: context.strings.closeWelcome,
         barrierColor: const Color(0xB30A1020),
         transitionDuration: still ? Duration.zero : const Duration(milliseconds: 1000),
         reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 450),
@@ -54,6 +54,7 @@ class WelcomePopup extends StatelessWidget {
     final colors = context.colors;
     final isSmall = context.isSmall;
     final navigator = context.read<SiteNavigator>();
+    final strings = context.strings;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -71,7 +72,7 @@ class WelcomePopup extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              Profile.greeting,
+              strings.greeting,
               textAlign: TextAlign.center,
               style: display(isSmall ? 34 : 50, colors.ink, weight: FontWeight.w800),
             ),
@@ -82,7 +83,7 @@ class WelcomePopup extends StatelessWidget {
           1,
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500),
-            child: Text(Profile.welcome, textAlign: TextAlign.center, style: sans(isSmall ? 16.8 : 19, colors.prose)),
+            child: Text(strings.welcome, textAlign: TextAlign.center, style: sans(isSmall ? 16.8 : 19, colors.prose)),
           ),
         ),
         SizedBox(height: isSmall ? 24 : 30),
@@ -97,9 +98,9 @@ class WelcomePopup extends StatelessWidget {
               FilledButton(
                 autofocus: true,
                 onPressed: () => navigator.open(context, SiteSection.contact),
-                child: const Text('Start a project'),
+                child: Text(strings.startProject),
               ),
-              OutlinedButton(onPressed: () => navigator.open(context, SiteSection.contact, hiring: true), child: const Text('Hire me')),
+              OutlinedButton(onPressed: () => navigator.open(context, SiteSection.contact, hiring: true), child: Text(strings.hireMe)),
             ],
           ),
         ),
@@ -113,7 +114,7 @@ class WelcomePopup extends StatelessWidget {
               minimumSize: const Size(0, 44),
               textStyle: sans(16, colors.prose, weight: FontWeight.w500),
             ),
-            child: const Text('Just looking around'),
+            child: Text(strings.justLooking),
           ),
         ),
       ],
@@ -123,7 +124,7 @@ class WelcomePopup extends StatelessWidget {
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
-      label: 'Welcome',
+      label: strings.welcomeLabel,
       child: ChangeNotifierProvider(
         // For the moving parts, which pause when they leave the screen
         create: (_) => ViewportSignal(),
@@ -150,12 +151,14 @@ class WelcomePopup extends StatelessWidget {
                           padding: isSmall ? const EdgeInsets.fromLTRB(20, 48, 20, 20) : const EdgeInsets.fromLTRB(48, 56, 48, 28),
                           child: SizedBox(width: double.infinity, child: content),
                         ),
-                        Positioned(
+                        // Arabic speakers who landed on the English site, and the other way round, can switch right away
+                        const PositionedDirectional(top: 16, start: 16, child: LanguageSwitch()),
+                        PositionedDirectional(
                           top: 12,
-                          right: 12,
+                          end: 12,
                           child: IconButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            tooltip: 'Close',
+                            tooltip: strings.close,
                             color: colors.ink,
                             icon: const Icon(Icons.close_rounded),
                           ),
@@ -202,8 +205,8 @@ class _Portrait extends StatelessWidget {
           tag: WelcomePopup.portraitTag,
           child: Avatar(size: size),
         ),
-        Positioned(
-          right: -size * 0.04,
+        PositionedDirectional(
+          end: -size * 0.04,
           bottom: -size * 0.02,
           child: _WavingHand(size: size * 0.36),
         ),

@@ -34,6 +34,15 @@ const List<WorkExperience> workExperiences = [
       'Charts',
       'Customer display',
     ],
+    arabic: (
+      description: 'أبني Birdeye POS، نظام نقاط بيع ذكي يساعد متاجر التجزئة والمطاعم والمقاهي على إدارة المبيعات والمخزون والعملاء.',
+      responsibilities: [
+        'تطوير تطبيق Birdeye POS بالكامل باستخدام Flutter',
+        'بناء عمليات دفع سريعة تدعم وسائل دفع متعددة',
+        'تنفيذ وضع العمل دون إنترنت مع تخزين محلي لاستمرار البيع دون انقطاع',
+        'تقديم تتبع فوري للمخزون وتقارير المبيعات',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'Kodepedia',
@@ -61,6 +70,10 @@ const List<WorkExperience> workExperiences = [
       'QR Code Scanner',
       'Push notifications',
     ],
+    arabic: (
+      description: 'بنيت تطبيقات Flutter قابلة للتوسع لعملاء Kodepedia.',
+      responsibilities: ['قيادة تطوير Flutter لمشاريع العملاء', 'تطبيق البنية النظيفة وخطوط CI/CD', 'التعاون مع المصممين وفرق الباك إند'],
+    ),
   ),
   WorkExperience(
     company: 'World Of Systems (WOSS)',
@@ -85,6 +98,10 @@ const List<WorkExperience> workExperiences = [
       'Push notifications',
       'Payment gateway integration',
     ],
+    arabic: (
+      description: 'عملت على تطبيقات Flutter مؤسسية لأنظمة واسعة النطاق.',
+      responsibilities: ['تصميم حلول Flutter قابلة للتوسع', 'دمج وحدات أصلية متقدمة', 'التعاون مع فرق متعددة التخصصات'],
+    ),
   ),
   WorkExperience(
     company: 'Fabrica Creative Studio',
@@ -98,6 +115,10 @@ const List<WorkExperience> workExperiences = [
       'Optimized performance and implemented state management',
     ],
     technologies: ['Flutter', 'Dart', 'GetX', 'Bloc', 'Provider', 'Dio', 'REST APIs', 'Firebase', 'Push notifications', 'Video player'],
+    arabic: (
+      description: 'قدت مشاريع Flutter لحلول تطبيقات جوال إبداعية.',
+      responsibilities: ['قيادة تطوير عدة تطبيقات Flutter', 'توجيه المطورين المبتدئين ومراجعة الكود', 'تحسين الأداء وتطبيق إدارة الحالة'],
+    ),
   ),
   WorkExperience(
     company: 'Theqqa',
@@ -111,6 +132,14 @@ const List<WorkExperience> workExperiences = [
       'Collaborated with designers for pixel-perfect UIs',
     ],
     technologies: ['Flutter', 'Dart', 'GetX', 'Dio', 'REST APIs', 'Firebase', 'Push notifications'],
+    arabic: (
+      description: 'طوّرت حلول جوال باستخدام Flutter لمنصة Theqqa.',
+      responsibilities: [
+        'تطوير تطبيقات Flutter متعددة المنصات',
+        'دمج خدمات Firebase والواجهات البرمجية',
+        'التعاون مع المصممين لواجهات مطابقة للتصميم بدقة',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'Freelance',
@@ -124,6 +153,14 @@ const List<WorkExperience> workExperiences = [
       'Managed full app lifecycle from development to publishing',
     ],
     technologies: ['Flutter', 'Dart', 'Java', 'Kotlin', 'Firebase'],
+    arabic: (
+      description: 'قدّمت تطبيقات جوال باستخدام Android الأصلي وFlutter متعدد المنصات.',
+      responsibilities: [
+        'بناء تطبيقات Flutter متعددة المنصات لعدة عملاء',
+        'صيانة تطبيقات Android أصلية',
+        'إدارة دورة حياة التطبيق كاملة من التطوير حتى النشر',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'ElWAHA',
@@ -137,6 +174,14 @@ const List<WorkExperience> workExperiences = [
       'Collaborated with backend developers on API integration',
     ],
     technologies: ['Java', 'Kotlin', 'Retrofit'],
+    arabic: (
+      description: 'عملت على تطبيقات Android بلغتي Java وKotlin مع التركيز على قابلية التوسع.',
+      responsibilities: [
+        'تطوير تطبيقات جوال ببنية قابلة للتوسع',
+        'تنفيذ ميزات جديدة وإصلاح الأخطاء',
+        'التعاون مع مطوري الباك إند لربط الواجهات البرمجية',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'Hmaserv Company',
@@ -150,6 +195,14 @@ const List<WorkExperience> workExperiences = [
       'Collaborated with QA team to ensure app stability',
     ],
     technologies: ['Java', 'Kotlin', 'Room', 'Retrofit'],
+    arabic: (
+      description: 'طوّرت تطبيقات Android لحلول الأعمال وتوليت صيانتها.',
+      responsibilities: [
+        'إنشاء تطبيقات Android بلغتي Java وKotlin',
+        'تطبيق البنية النظيفة ومكونات قابلة لإعادة الاستخدام',
+        'التعاون مع فريق الجودة لضمان استقرار التطبيقات',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'Freelance',
@@ -163,6 +216,14 @@ const List<WorkExperience> workExperiences = [
       'Integrated REST APIs and optimized app performance',
     ],
     technologies: ['Java', 'Kotlin', 'REST APIs'],
+    arabic: (
+      description: 'قدّمت تطبيقات Android للعملاء كمطوّر مستقل.',
+      responsibilities: [
+        'تطوير تطبيقات Android مخصصة وتسليمها',
+        'العمل مباشرة مع العملاء لجمع المتطلبات',
+        'ربط الواجهات البرمجية REST وتحسين أداء التطبيقات',
+      ],
+    ),
   ),
   WorkExperience(
     company: 'Self-taught',
@@ -176,5 +237,13 @@ const List<WorkExperience> workExperiences = [
       'Explored UI design and layouts',
     ],
     technologies: ['Java', 'Android SDK'],
+    arabic: (
+      description: 'تعلّمت تطوير Android ذاتيًا وبنيت أساسًا قويًا في Java وAndroid SDK.',
+      responsibilities: [
+        'تعلّم أساسيات Android من خلال مشاريع عملية',
+        'بناء تطبيقات جوال بسيطة باستخدام Java',
+        'استكشاف تصميم الواجهات والتخطيطات',
+      ],
+    ),
   ),
 ];

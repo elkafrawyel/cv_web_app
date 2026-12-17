@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../config/profile.dart';
+import '../l10n/site_strings.dart';
+import '../providers/language_provider.dart';
 import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
@@ -78,13 +81,14 @@ class _SiteScaffoldState extends State<SiteScaffold> {
   @override
   Widget build(BuildContext context) {
     final progressColor = widget.progressColor;
+    final strings = context.strings;
 
     return ListenableProvider.value(
       value: _signal,
       child: Scaffold(
         floatingActionButton: FloatingActionButton(
-          onPressed: () => openUrl(context, Profile.whatsappUrl('Hi ${Profile.name}, I found your website and have a project in mind.')),
-          tooltip: 'Chat on WhatsApp',
+          onPressed: () => openUrl(context, Profile.whatsappUrl(strings.whatsappGreeting)),
+          tooltip: strings.chatOnWhatsapp,
           heroTag: null,
           backgroundColor: AppTheme.whatsapp,
           foregroundColor: Colors.white,
@@ -115,7 +119,7 @@ class _SiteScaffoldState extends State<SiteScaffold> {
               const _NavBar(),
               if (progressColor != null)
                 Align(
-                  alignment: Alignment.topLeft,
+                  alignment: AlignmentDirectional.topStart,
                   child: ValueListenableBuilder(
                     valueListenable: _progress,
                     builder: (context, progress, _) => FractionallySizedBox(
@@ -140,6 +144,7 @@ class _NavBar extends StatelessWidget {
     final colors = context.colors;
     final isSmall = context.isSmall;
     final navigator = context.read<SiteNavigator>();
+    final strings = context.strings;
 
     Widget link(String label, SiteSection section) => TextButton(
       onPressed: () => navigator.open(context, section),
@@ -166,14 +171,14 @@ class _NavBar extends StatelessWidget {
               children: [
                 Expanded(
                   child: Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: InkWell(
                       onTap: () {
                         Navigator.of(context).popUntil((route) => route.isFirst);
                       },
                       borderRadius: BorderRadius.circular(6),
                       child: Text(
-                        Profile.name,
+                        strings.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: display(isSmall ? 16 : 18.4, colors.ink, height: 1.6),
@@ -182,11 +187,13 @@ class _NavBar extends StatelessWidget {
                   ),
                 ),
                 if (!isSmall) ...[
-                  link('Work', SiteSection.work),
-                  link('Experience', SiteSection.experience),
-                  link('About', SiteSection.about),
+                  link(strings.work, SiteSection.work),
+                  link(strings.experienceNav, SiteSection.experience),
+                  link(strings.aboutNav, SiteSection.about),
                   const SizedBox(width: 13),
                 ],
+                const LanguageSwitch(),
+                const SizedBox(width: 8),
                 const _ThemeToggle(),
                 if (context.screenWidth > 360) ...[
                   SizedBox(width: isSmall ? 10 : 26),
@@ -198,7 +205,7 @@ class _NavBar extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       textStyle: sans(isSmall ? 13.6 : 14.7, colors.onButton, weight: FontWeight.w600),
                     ),
-                    child: const Text('Start a project'),
+                    child: Text(strings.startProject),
                   ),
                 ],
               ],
@@ -218,7 +225,7 @@ class _ThemeToggle extends StatelessWidget {
     final isDark = context.isDark;
     return IconButton(
       onPressed: () => context.read<ThemeProvider>().setDark(!isDark),
-      tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+      tooltip: isDark ? context.strings.toLightMode : context.strings.toDarkMode,
       style: IconButton.styleFrom(
         fixedSize: const Size(40, 40),
         shape: RoundedRectangleBorder(
@@ -256,6 +263,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final style = sans(14.7, colors.slate);
+    final strings = context.strings;
 
     Widget link(String label, String url) => InkWell(
       onTap: () => openUrl(context, url),
@@ -270,18 +278,52 @@ class _Footer extends StatelessWidget {
           spacing: 24,
           runSpacing: 12,
           children: [
-            Text('© ${DateTime.now().year} ${Profile.name}, ${Profile.location}', style: style),
+            Text('© ${DateTime.now().year} ${strings.name}${strings.isArabic ? '،' : ','} ${strings.location}', style: style),
             Wrap(
               spacing: 20,
               runSpacing: 8,
               children: [
-                link('Email', Profile.emailUrl),
+                link(strings.email, Profile.emailUrl),
                 link('GitHub', Profile.githubUrl),
                 link('LinkedIn', Profile.linkedinUrl),
-                link('CV (PDF)', Profile.cvUrl),
+                link(strings.cvPdf, Profile.cvUrl),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Switches the site between English and Arabic. Shows the language it switches to, in that language.
+class LanguageSwitch extends StatelessWidget {
+  const LanguageSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final strings = context.strings;
+    final other = strings.isArabic ? SiteLanguage.english : SiteLanguage.arabic;
+
+    return Tooltip(
+      message: strings.switchLanguage,
+      child: OutlinedButton(
+        onPressed: () => context.read<LanguageProvider>().select(other),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(40, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          side: BorderSide(color: colors.line, width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: Text(
+          // Short on phones, where the nav bar is tight
+          context.isSmall ? (other == SiteLanguage.arabic ? 'ع' : 'EN') : other.name,
+          semanticsLabel: other.name,
+          // Each name in its own script's font, whatever language the page is in
+          style: other == SiteLanguage.arabic
+              ? GoogleFonts.ibmPlexSansArabic(fontSize: 14.7, color: colors.ink, fontWeight: FontWeight.w600, height: 1.3)
+              : sans(14.7, colors.ink, weight: FontWeight.w600),
         ),
       ),
     );

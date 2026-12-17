@@ -7,6 +7,8 @@ import 'data/backend.dart';
 import 'data/project_store.dart';
 import 'data/visit_tracker.dart';
 import 'models/projects_list.dart';
+import 'l10n/site_strings.dart';
+import 'providers/language_provider.dart';
 import 'site_app.dart';
 import 'theme/app_theme.dart';
 
@@ -28,6 +30,8 @@ Future<void> main() async {
   // Loaded up front so a saved dark mode doesn't flash light first
   final prefs = await SharedPreferences.getInstance();
   final backend = Backend.connect();
+  // The Arabic fonts too, for visitors who'll see the site in Arabic
+  useArabicFonts = _isSite && LanguageProvider.initial(prefs) == SiteLanguage.arabic;
   await loadFonts();
 
   if (kIsWeb) usePathUrlStrategy();

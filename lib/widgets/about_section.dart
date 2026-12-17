@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'common.dart';
@@ -11,20 +12,21 @@ class AboutSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final strings = context.strings;
 
     final story = Reveal(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Heading('About me'),
+          Heading(strings.aboutMe),
           const SizedBox(height: 24),
-          for (final paragraph in Profile.about)
+          for (final paragraph in strings.about)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(paragraph, style: sans(16, colors.prose, height: 1.65)),
             ),
           const SizedBox(height: 4),
-          OutlinedButton(onPressed: () => openUrl(context, Profile.cvUrl), child: const Text('Download my CV')),
+          OutlinedButton(onPressed: () => openUrl(context, Profile.cvUrl), child: Text(strings.downloadMyCv)),
         ],
       ),
     );
@@ -34,7 +36,7 @@ class AboutSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Tools I use', style: display(16, colors.ink, weight: FontWeight.w600)),
+          Text(strings.toolsIUse, style: display(16, colors.ink, weight: FontWeight.w600)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
@@ -53,10 +55,10 @@ class AboutSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 30),
-          Text('Education', style: display(16, colors.ink, weight: FontWeight.w600)),
+          Text(strings.education, style: display(16, colors.ink, weight: FontWeight.w600)),
           const SizedBox(height: 12),
-          Text(Profile.degree, style: sans(16, colors.ink, weight: FontWeight.w700, height: 1.6)),
-          Text(Profile.university, style: sans(16, colors.slate, height: 1.6)),
+          Text(strings.degree, style: sans(16, colors.ink, weight: FontWeight.w700, height: 1.6)),
+          Text(strings.university, style: sans(16, colors.slate, height: 1.6)),
         ],
       ),
     );

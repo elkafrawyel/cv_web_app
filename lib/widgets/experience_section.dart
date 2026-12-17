@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../models/work_experience.dart';
 import '../models/work_experience_list.dart';
 import '../theme/app_theme.dart';
@@ -30,6 +31,7 @@ class _ExperienceSectionState extends State<ExperienceSection> {
     final compact = context.screenWidth <= 760;
     final visible = _showAll ? workExperiences : workExperiences.take(_initialCount).toList();
     final earlier = workExperiences.length - _initialCount;
+    final strings = context.strings;
 
     return Padding(
       padding: EdgeInsets.only(top: context.isSmall ? 72 : 96),
@@ -40,7 +42,7 @@ class _ExperienceSectionState extends State<ExperienceSection> {
             Reveal(
               child: Row(
                 children: [
-                  const Expanded(child: Heading('Experience')),
+                  Expanded(child: Heading(strings.experienceHeading)),
                   OutlinedButton(
                     onPressed: () => openUrl(context, Profile.cvUrl),
                     style: OutlinedButton.styleFrom(
@@ -49,7 +51,7 @@ class _ExperienceSectionState extends State<ExperienceSection> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       textStyle: sans(14.7, context.colors.ink, weight: FontWeight.w600),
                     ),
-                    child: const Text('Download CV'),
+                    child: Text(strings.downloadCv),
                   ),
                 ],
               ),
@@ -57,7 +59,13 @@ class _ExperienceSectionState extends State<ExperienceSection> {
             const SizedBox(height: 36),
             Stack(
               children: [
-                Positioned(left: compact ? 7 : _Entry.railWidth + 18 + 15, top: 24, bottom: 10, width: 2, child: const _ProgressLine()),
+                PositionedDirectional(
+                  start: compact ? 7 : _Entry.railWidth + 18 + 15,
+                  top: 24,
+                  bottom: 10,
+                  width: 2,
+                  child: const _ProgressLine(),
+                ),
                 Column(
                   children: [
                     for (final (index, experience) in visible.indexed)
@@ -76,10 +84,10 @@ class _ExperienceSectionState extends State<ExperienceSection> {
             ),
             if (earlier > 0)
               Padding(
-                padding: EdgeInsets.only(left: compact ? 32 : _Entry.railWidth + 68, top: 6),
+                padding: EdgeInsetsDirectional.only(start: compact ? 32 : _Entry.railWidth + 68, top: 6),
                 child: Align(
-                  alignment: compact ? Alignment.centerLeft : Alignment.center,
-                  child: OutlinedButton(onPressed: _toggle, child: Text(_showAll ? 'Show less' : 'Show earlier experience ($earlier)')),
+                  alignment: compact ? AlignmentDirectional.centerStart : Alignment.center,
+                  child: OutlinedButton(onPressed: _toggle, child: Text(_showAll ? strings.showLess : strings.showEarlier(earlier))),
                 ),
               ),
           ],
@@ -159,7 +167,8 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tenure = experience.tenure;
+    final strings = context.strings;
+    final tenure = strings.tenure(experience);
 
     final node = Container(
       width: 16,
@@ -172,7 +181,7 @@ class _Entry extends StatelessWidget {
       ),
     );
     final year = Text('${experience.startYear}', style: display(compact ? 19 : 25.6, colors.ink, weight: FontWeight.w800, height: 1));
-    final period = Text(experience.period, style: sans(14, colors.slate));
+    final period = Text(strings.period(experience), style: sans(14, colors.slate));
     final duration = tenure == null
         ? const SizedBox.shrink()
         : Pill(
@@ -267,6 +276,8 @@ class _ExperienceCardState extends State<_ExperienceCard> {
     final tech = experience.technologies;
     final showAllTech = _expanded || _allTech || tech.length <= _visibleTech;
     final chipBackground = mix(colors.ink, 0.06, colors.surface);
+    final strings = context.strings;
+    final company = strings.company(experience.company);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
@@ -291,7 +302,7 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: colors.button, borderRadius: BorderRadius.circular(13)),
                 child: ExcludeSemantics(
-                  child: Text(experience.company[0], style: display(16, colors.onButton, weight: FontWeight.w800)),
+                  child: Text(company.characters.first, style: display(16, colors.onButton, weight: FontWeight.w800)),
                 ),
               ),
               const SizedBox(width: 14),
@@ -299,23 +310,25 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(experience.position, style: display(18, colors.ink, weight: FontWeight.w600, height: 1.2)),
+                    Text(strings.position(experience.position), style: display(18, colors.ink, weight: FontWeight.w600, height: 1.2)),
                     const SizedBox(height: 2),
-                    Text(experience.company, style: sans(16, colors.slate, weight: FontWeight.w600)),
+                    Text(company, style: sans(16, colors.slate, weight: FontWeight.w600)),
                   ],
                 ),
               ),
-              if (isCurrent) Pill('Now', color: colors.live, background: colors.liveBackground, weight: FontWeight.w700),
+              if (isCurrent) Pill(strings.now, color: colors.live, background: colors.liveBackground, weight: FontWeight.w700),
             ],
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [for (final tag in experience.tags) Pill(tag, color: colors.slate, background: colors.paper, border: colors.line)],
+            children: [
+              for (final tag in experience.tags) Pill(strings.tag(tag), color: colors.slate, background: colors.paper, border: colors.line),
+            ],
           ),
           const SizedBox(height: 12),
-          Text(experience.description, style: sans(16, colors.prose, height: 1.6)),
+          Text(strings.description(experience), style: sans(16, colors.prose, height: 1.6)),
           const SizedBox(height: 6),
           Semantics(
             expanded: _expanded,
@@ -327,7 +340,7 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('What I did', style: sans(14.4, colors.ink, weight: FontWeight.w600)),
+                    Text(strings.whatIDid, style: sans(14.4, colors.ink, weight: FontWeight.w600)),
                     const SizedBox(width: 4),
                     AnimatedRotation(
                       turns: _expanded ? 0.5 : 0,
@@ -342,14 +355,14 @@ class _ExperienceCardState extends State<_ExperienceCard> {
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
-            alignment: Alignment.topLeft,
+            alignment: AlignmentDirectional.topStart,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (_expanded)
-                  for (final item in experience.responsibilities)
+                  for (final item in strings.responsibilities(experience))
                     Padding(
-                      padding: const EdgeInsets.only(left: 6, top: 4),
+                      padding: const EdgeInsetsDirectional.only(start: 6, top: 4),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -369,7 +382,7 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                         onTap: () => setState(() => _allTech = true),
                         borderRadius: BorderRadius.circular(7),
                         child: Pill(
-                          '+${tech.length - _visibleTech} more',
+                          strings.moreCount(tech.length - _visibleTech),
                           border: mix(colors.ink, 0.35, colors.line),
                           radius: 7,
                           weight: FontWeight.w600,

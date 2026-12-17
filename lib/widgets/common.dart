@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n/site_strings.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 
@@ -211,7 +212,7 @@ class ChoicePill extends StatelessWidget {
                 children: [
                   if (selected && showDot)
                     const Padding(
-                      padding: EdgeInsets.only(right: 8),
+                      padding: EdgeInsetsDirectional.only(end: 8),
                       child: Icon(Icons.circle, size: 7, color: Color(0xFF4ADE80)),
                     ),
                   Text(
@@ -246,7 +247,7 @@ class LiveBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Semantics(
-      label: 'Live on the app stores',
+      label: context.strings.liveOnStores,
       excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: size * 0.7, vertical: size * 0.2),
@@ -264,7 +265,7 @@ class LiveBadge extends StatelessWidget {
               decoration: BoxDecoration(color: colors.live, shape: BoxShape.circle),
             ),
             SizedBox(width: size * 0.4),
-            Text('Live', style: sans(size, colors.live, weight: FontWeight.w700, height: 1.4)),
+            Text(context.strings.live, style: sans(size, colors.live, weight: FontWeight.w700, height: 1.4)),
           ],
         ),
       ),

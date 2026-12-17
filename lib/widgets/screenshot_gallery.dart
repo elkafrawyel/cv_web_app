@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/site_strings.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
@@ -40,17 +41,18 @@ class _ScreenshotGalleryState extends State<ScreenshotGallery> {
     final colors = context.colors;
     final shots = widget.project.screenshots;
     final height = context.isSmall ? 380.0 : 480.0;
+    final strings = context.strings;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(child: Heading('Screenshots', size: 25)),
+            Expanded(child: Heading(strings.screenshots, size: 25)),
             if (!context.isSmall) ...[
-              _arrow(Icons.chevron_left_rounded, 'Previous screenshots', () => _page(-1)),
+              _arrow(Icons.chevron_left_rounded, strings.previousScreenshots, () => _page(-1)),
               const SizedBox(width: 8),
-              _arrow(Icons.chevron_right_rounded, 'Next screenshots', () => _page(1)),
+              _arrow(Icons.chevron_right_rounded, strings.nextScreenshots, () => _page(1)),
             ],
           ],
         ),
@@ -68,7 +70,7 @@ class _ScreenshotGalleryState extends State<ScreenshotGallery> {
               itemBuilder: (context, index) => _Thumbnail(
                 url: shots[index],
                 height: height,
-                label: '${widget.project.name} screenshot ${index + 1} of ${shots.length}',
+                label: strings.screenshotOf(widget.project.name, index + 1, shots.length),
                 border: colors.line,
                 onTap: () => _ScreenshotViewer.show(context, widget.project, index),
               ),
@@ -164,7 +166,7 @@ class _ScreenshotViewer extends StatefulWidget {
     PageRouteBuilder<void>(
       opaque: false,
       barrierDismissible: true,
-      barrierLabel: 'Close',
+      barrierLabel: context.strings.close,
       barrierColor: const Color(0xF2050810),
       transitionDuration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 350),
       reverseTransitionDuration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
@@ -204,6 +206,9 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
   @override
   Widget build(BuildContext context) {
     final isSmall = context.isSmall;
+    final strings = context.strings;
+    // The arrow keys go the way the pictures are laid out, which is from the right in Arabic
+    final step = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     Widget button(IconData icon, String tooltip, VoidCallback? onPressed) => IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
@@ -217,8 +222,8 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
 
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(_index - 1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(_index + 1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(_index - step),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(_index + step),
       },
       child: Focus(
         autofocus: true,
@@ -226,7 +231,7 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
           scopesRoute: true,
           namesRoute: true,
           explicitChildNodes: true,
-          label: '${widget.project.name} screenshots',
+          label: strings.screenshotsOf(widget.project.name),
           child: SafeArea(
             child: Stack(
               children: [
@@ -239,7 +244,7 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
                     child: Center(
                       child: Semantics(
                         image: true,
-                        label: '${widget.project.name} screenshot ${index + 1} of ${_shots.length}',
+                        label: strings.screenshotOf(widget.project.name, index + 1, _shots.length),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(isSmall ? 16 : 24),
                           child: Hero(
@@ -251,10 +256,10 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
                     ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: 12,
-                  left: 20,
-                  right: 12,
+                  start: 20,
+                  end: 12,
                   child: Row(
                     children: [
                       Expanded(
@@ -263,25 +268,25 @@ class _ScreenshotViewerState extends State<_ScreenshotViewer> {
                           style: sans(16, Colors.white, weight: FontWeight.w600),
                         ),
                       ),
-                      button(Icons.close_rounded, 'Close', () => Navigator.of(context).pop()),
+                      button(Icons.close_rounded, strings.close, () => Navigator.of(context).pop()),
                     ],
                   ),
                 ),
                 if (!isSmall) ...[
-                  Positioned(
-                    left: 20,
+                  PositionedDirectional(
+                    start: 20,
                     top: 0,
                     bottom: 0,
-                    child: Center(child: button(Icons.chevron_left_rounded, 'Previous', _index == 0 ? null : () => _go(_index - 1))),
+                    child: Center(child: button(Icons.chevron_left_rounded, strings.previous, _index == 0 ? null : () => _go(_index - 1))),
                   ),
-                  Positioned(
-                    right: 20,
+                  PositionedDirectional(
+                    end: 20,
                     top: 0,
                     bottom: 0,
                     child: Center(
                       child: button(
                         Icons.chevron_right_rounded,
-                        'Next',
+                        strings.next,
                         _index == math.max(0, _shots.length - 1) ? null : () => _go(_index + 1),
                       ),
                     ),

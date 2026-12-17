@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
 import 'common.dart';
@@ -20,18 +21,19 @@ class ContactSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isSmall = context.isSmall;
+    final strings = context.strings;
 
     final intro = Stack(
       clipBehavior: Clip.none,
       children: [
         if (!isSmall)
-          Positioned(right: -10, top: -64, child: SvgPicture.string(_plane, width: 220, height: 90, excludeFromSemantics: true)),
+          PositionedDirectional(end: -10, top: -64, child: SvgPicture.string(_plane, width: 220, height: 90, excludeFromSemantics: true)),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Heading('Tell me what you need'),
+            Heading(strings.tellMeWhatYouNeed),
             const SizedBox(height: 16),
-            Text('An app to build or a role to fill. Even a rough idea is enough to start.', style: sans(20, colors.slate)),
+            Text(strings.contactIntro, style: sans(20, colors.slate)),
             const SizedBox(height: 28),
             Row(
               children: [
@@ -41,12 +43,12 @@ class ContactSection extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(Profile.name, style: sans(16, colors.ink, weight: FontWeight.w700)),
+                      Text(strings.name, style: sans(16, colors.ink, weight: FontWeight.w700)),
                       Row(
                         children: [
                           const StatusDot(size: 8),
                           const SizedBox(width: 4),
-                          Flexible(child: Text('Usually replies within a day', style: sans(14.7, colors.slate))),
+                          Flexible(child: Text(strings.usuallyReplies, style: sans(14.7, colors.slate))),
                         ],
                       ),
                     ],
@@ -55,10 +57,10 @@ class ContactSection extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 26),
-            _ContactWay(FontAwesomeIcons.whatsapp, 'WhatsApp', 'Fastest way to reach me', Profile.whatsappUrl(), highlighted: true),
-            const _ContactWay(FontAwesomeIcons.envelope, 'Email', Profile.email, Profile.emailUrl),
-            const _ContactWay(FontAwesomeIcons.phone, 'Phone', Profile.phoneDisplay, Profile.phoneUrl),
-            const _ContactWay(FontAwesomeIcons.linkedinIn, 'LinkedIn', 'See my profile', Profile.linkedinUrl),
+            _ContactWay(FontAwesomeIcons.whatsapp, strings.whatsapp, strings.fastestWay, Profile.whatsappUrl(), highlighted: true),
+            _ContactWay(FontAwesomeIcons.envelope, strings.email, Profile.email, Profile.emailUrl, latinDetail: true),
+            _ContactWay(FontAwesomeIcons.phone, strings.phone, Profile.phoneDisplay, Profile.phoneUrl, latinDetail: true),
+            _ContactWay(FontAwesomeIcons.linkedinIn, 'LinkedIn', strings.seeMyProfile, Profile.linkedinUrl),
           ],
         ),
       ],
@@ -103,7 +105,10 @@ class _ContactWay extends StatelessWidget {
   final String url;
   final bool highlighted;
 
-  const _ContactWay(this.icon, this.title, this.detail, this.url, {this.highlighted = false});
+  /// An address or number, which reads left to right on the Arabic page too.
+  final bool latinDetail;
+
+  const _ContactWay(this.icon, this.title, this.detail, this.url, {this.highlighted = false, this.latinDetail = false});
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +147,7 @@ class _ContactWay extends StatelessWidget {
                         Text(title, style: sans(16, highlighted ? AppTheme.onWhatsapp : colors.ink, weight: FontWeight.w700)),
                         Text(
                           detail,
+                          textDirection: latinDetail ? TextDirection.ltr : null,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: sans(14, highlighted ? AppTheme.onWhatsapp : colors.slate),

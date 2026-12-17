@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../config/profile.dart';
 import '../data/project_store.dart';
+import '../l10n/site_strings.dart';
 import '../models/project.dart';
 import '../models/project_description.dart';
 import '../theme/app_theme.dart';
@@ -26,9 +27,10 @@ class ProjectPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<ProjectStore>();
     final project = store.find(projectId);
+    final strings = context.strings;
 
     return Title(
-      title: project == null ? Profile.name : '${project.name} — ${Profile.name}',
+      title: project == null ? strings.name : '${project.name} — ${strings.name}',
       color: context.colors.ink,
       child: SiteScaffold(
         progressColor: project?.color,
@@ -43,11 +45,11 @@ class ProjectPage extends StatelessWidget {
                         : Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Heading('This app isn\'t here anymore', size: 25),
+                              Heading(strings.appGone, size: 25),
                               const SizedBox(height: 20),
                               FilledButton(
                                 onPressed: () => context.read<SiteNavigator>().open(context, SiteSection.work),
-                                child: const Text('See all apps'),
+                                child: Text(strings.seeAllApps),
                               ),
                             ],
                           ),
@@ -96,7 +98,7 @@ class ProjectPage extends StatelessWidget {
         Wrapped(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Heading('More in ${project.category}', size: 25), const SizedBox(height: 18), ProjectShelf(related)],
+            children: [Heading(context.strings.moreIn(project.category), size: 25), const SizedBox(height: 18), ProjectShelf(related)],
           ),
         ),
       ],
@@ -150,6 +152,7 @@ class _Hero extends StatelessWidget {
   Widget _buildCopy(BuildContext context) {
     final colors = context.colors;
     final titleSize = (context.screenWidth * 0.06).clamp(41.6, 73.6);
+    final strings = context.strings;
 
     return SizedBox(
       width: double.infinity,
@@ -161,11 +164,11 @@ class _Hero extends StatelessWidget {
               onPressed: () => context.read<SiteNavigator>().open(context, SiteSection.work),
               style: TextButton.styleFrom(
                 foregroundColor: colors.slate,
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsetsDirectional.only(end: 10),
                 textStyle: sans(16, colors.slate),
               ),
               icon: const Icon(Icons.chevron_left_rounded, size: 20),
-              label: const Text('All apps'),
+              label: Text(strings.allApps),
             ),
           ),
           const SizedBox(height: 22),
@@ -177,10 +180,10 @@ class _Hero extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 AppIcon(project, size: 64),
-                Text(project.category, style: sans(16, colors.slate, weight: FontWeight.w600)),
+                Text(strings.category(project.category), style: sans(16, colors.slate, weight: FontWeight.w600)),
                 if (project.isLive) const LiveBadge(),
                 if (project.isInProgress)
-                  Pill('In progress', color: colors.progress, background: colors.progressBackground, weight: FontWeight.w600),
+                  Pill(strings.inProgress, color: colors.progress, background: colors.progressBackground, weight: FontWeight.w600),
               ],
             ),
           ),
@@ -197,7 +200,7 @@ class _Hero extends StatelessWidget {
             order: 3,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
-              child: Text(project.summary, style: sans(20, colors.slate)),
+              child: Text(strings.summary(project), textDirection: directionOf(strings.summary(project)), style: sans(20, colors.slate)),
             ),
           ),
           const SizedBox(height: 28),
@@ -213,7 +216,7 @@ class _Hero extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: colors.line, width: 1.5),
                     ),
-                    child: Text('Built for a client; not publicly listed. Ask me for a walkthrough.', style: sans(16, colors.slate)),
+                    child: Text(strings.privateApp, style: sans(16, colors.slate)),
                   ),
           ),
         ],
@@ -232,7 +235,7 @@ class _StoreButton extends StatelessWidget {
     final colors = context.colors;
     return FilledButton(
       onPressed: () => openUrl(context, link.url),
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 56), padding: const EdgeInsets.fromLTRB(16, 0, 20, 0)),
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 56), padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 20, 0)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -242,8 +245,11 @@ class _StoreButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(link.prompt, style: sans(11.2, colors.onButton.withValues(alpha: 0.8), weight: FontWeight.w500, height: 1.2)),
-              Text(link.label, style: sans(16.3, colors.onButton, weight: FontWeight.w700, height: 1.2)),
+              Text(
+                context.strings.storePrompt(link),
+                style: sans(11.2, colors.onButton.withValues(alpha: 0.8), weight: FontWeight.w500, height: 1.2),
+              ),
+              Text(context.strings.storeLabel(link), style: sans(16.3, colors.onButton, weight: FontWeight.w700, height: 1.2)),
             ],
           ),
         ],
@@ -306,7 +312,7 @@ class _PhonePreview extends StatelessWidget {
                   left: -width * (context.isSmall ? 0.2 : 0.3),
                   top: height * 0.2,
                   child: animated(
-                    _note(colors, '${project.techStack.length}', 'technologies'),
+                    _note(colors, '${project.techStack.length}', context.strings.technologies(project.techStack.length)),
                     (s) => Matrix4.translationValues(0, -8 * wave(s, 6), 0),
                   ),
                 ),
@@ -314,7 +320,7 @@ class _PhonePreview extends StatelessWidget {
                   right: -width * (context.isSmall ? 0.2 : 0.26),
                   bottom: height * 0.18,
                   child: animated(
-                    _note(colors, project.builtWith, project.platform),
+                    _note(colors, project.builtWith, context.strings.platform(project.platform)),
                     (s) => Matrix4.translationValues(0, -8 * wave(s, 6, 0.4), 0),
                   ),
                 ),
@@ -424,7 +430,7 @@ class _PhonePreview extends StatelessWidget {
                       box(mix(color, 0.24, colors.paper), width: 26, height: 26, radius: 13),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Align(alignment: Alignment.centerLeft, child: skeleton(factor)),
+                        child: Align(alignment: AlignmentDirectional.centerStart, child: skeleton(factor)),
                       ),
                     ],
                   ),
@@ -456,13 +462,14 @@ class _Facts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final stores = project.stores.map((store) => store.label).join(' and ');
+    final strings = context.strings;
+    final stores = project.stores.map(strings.storeLabel).join(strings.and);
     final facts = [
-      ('Platform', project.platform),
-      ('Built with', project.builtWith),
-      ('Category', project.category),
-      ('Status', project.status),
-      ('Available on', stores.isEmpty ? 'Private / client release' : stores),
+      (strings.platformLabel, strings.platform(project.platform)),
+      (strings.builtWith, project.builtWith),
+      (strings.categoryLabel, strings.category(project.category)),
+      (strings.statusLabel, strings.status(project.stage)),
+      (strings.availableOn, stores.isEmpty ? strings.privateRelease : stores),
     ];
     final columns = context.isWide ? facts.length : 2;
 
@@ -482,8 +489,8 @@ class _Facts extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
               decoration: BoxDecoration(
-                border: Border(
-                  left: context.isWide && index > 0 ? BorderSide(color: colors.line) : BorderSide.none,
+                border: BorderDirectional(
+                  start: context.isWide && index > 0 ? BorderSide(color: colors.line) : BorderSide.none,
                   top: index >= columns ? BorderSide(color: colors.line) : BorderSide.none,
                 ),
               ),
@@ -510,9 +517,10 @@ class _Story extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final details = project.details;
+    final strings = context.strings;
+    final details = strings.details(project);
     // Short descriptions may only list features
-    final overview = details.overview.isEmpty ? [project.summary] : details.overview;
+    final overview = details.overview.isEmpty ? [strings.summary(project)] : details.overview;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,19 +529,19 @@ class _Story extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Heading('Overview', size: 25),
+              Heading(strings.overview, size: 25),
               const SizedBox(height: 16),
               for (final paragraph in overview)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(paragraph, style: sans(17.9, colors.prose, height: 1.6)),
+                  child: Text(paragraph, textDirection: directionOf(paragraph), style: sans(17.9, colors.prose, height: 1.6)),
                 ),
             ],
           ),
         ),
         if (details.groups.isNotEmpty) ...[
           const SizedBox(height: 36),
-          Reveal(child: Heading(details.groups.length > 1 ? 'What it does' : 'Features', size: 25)),
+          Reveal(child: Heading(details.groups.length > 1 ? strings.whatItDoes : strings.features, size: 25)),
           const SizedBox(height: 16),
           EqualHeightGrid(
             columns: details.groups.length > 1 && !context.isSmall ? 2 : 1,
@@ -557,9 +565,13 @@ class _Story extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
                 decoration: BoxDecoration(
                   color: mix(project.color, 0.08, colors.surface),
-                  border: Border(left: BorderSide(color: project.color, width: 4)),
+                  border: BorderDirectional(start: BorderSide(color: project.color, width: 4)),
                 ),
-                child: Text(details.outro.join('\n\n'), style: sans(17.3, colors.prose, height: 1.6)),
+                child: Text(
+                  details.outro.join('\n\n'),
+                  textDirection: directionOf(details.outro.first),
+                  style: sans(17.3, colors.prose, height: 1.6),
+                ),
               ),
             ),
           ),
@@ -593,7 +605,11 @@ class _FeatureCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(group.title, style: display(17.6, colors.ink, weight: FontWeight.w600, height: 1.2)),
+            Text(
+              group.title,
+              textDirection: directionOf(group.title),
+              style: display(17.6, colors.ink, weight: FontWeight.w600, height: 1.2),
+            ),
             const SizedBox(height: 14),
             for (final item in group.items)
               Padding(
@@ -604,11 +620,13 @@ class _FeatureCard extends StatelessWidget {
                     Container(
                       width: 18,
                       height: 18,
-                      margin: const EdgeInsets.only(top: 3, right: 10),
+                      margin: const EdgeInsetsDirectional.only(top: 3, end: 10),
                       decoration: BoxDecoration(color: color.withValues(alpha: 0.18), shape: BoxShape.circle),
                       child: Icon(Icons.check_rounded, size: 12, color: color),
                     ),
-                    Expanded(child: Text(item, style: sans(16, colors.prose, height: 1.45))),
+                    Expanded(
+                      child: Text(item, textDirection: directionOf(item), style: sans(16, colors.prose, height: 1.45)),
+                    ),
                   ],
                 ),
               ),
@@ -627,6 +645,7 @@ class _Aside extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final strings = context.strings;
     return SurfaceCard(
       padding: const EdgeInsets.all(24),
       radius: 22,
@@ -634,7 +653,7 @@ class _Aside extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (project.techStack.isNotEmpty) ...[
-            Text('Tech stack', style: display(16.8, colors.ink)),
+            Text(strings.techStack, style: display(16.8, colors.ink)),
             const SizedBox(height: 14),
             Wrap(
               spacing: 6,
@@ -654,16 +673,16 @@ class _Aside extends StatelessWidget {
             Divider(height: 1, color: colors.line),
             const SizedBox(height: 18),
           ],
-          Text('Need something like this?', style: sans(16, colors.ink, weight: FontWeight.w600)),
+          Text(strings.needSomethingLikeThis, style: sans(16, colors.ink, weight: FontWeight.w600)),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () => context.read<SiteNavigator>().open(context, SiteSection.contact, projectName: project.name),
-            child: const Text('Request a quote'),
+            child: Text(strings.requestQuote),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: () => openUrl(context, Profile.whatsappUrl('Hi, I saw ${project.name} on your site and want something similar.')),
-            child: const Text('Ask on WhatsApp'),
+            onPressed: () => openUrl(context, Profile.whatsappUrl(strings.askAbout(project.name))),
+            child: Text(strings.askOnWhatsapp),
           ),
         ],
       ),
@@ -680,13 +699,14 @@ class _CallToAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = project.color;
     final onColor = onBrand(color);
+    final strings = context.strings;
 
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Want an app like ${project.name}?', style: display(25, onColor, height: 1.2)),
+        Text(strings.wantAppLike(project.name), style: display(25, onColor, height: 1.2)),
         const SizedBox(height: 6),
-        Text('Tell me what you have in mind. I reply within a day.', style: sans(16, onColor)),
+        Text(strings.replyWithinDay, style: sans(16, onColor)),
       ],
     );
     final button = FilledButton(
@@ -695,7 +715,7 @@ class _CallToAction extends StatelessWidget {
         backgroundColor: onColor,
         foregroundColor: onColor == Colors.white ? AppColors.light.ink : Colors.white,
       ),
-      child: const Text('Start a project'),
+      child: Text(strings.startProject),
     );
 
     return Container(
@@ -731,8 +751,11 @@ class _PreviousNext extends StatelessWidget {
       columns: context.isSmall ? 1 : 2,
       gap: 16,
       children: [
-        if (previous != null) _link(context, previous, 'Previous app', isNext: false) else if (!context.isSmall) const SizedBox.shrink(),
-        if (next != null) _link(context, next, 'Next app', isNext: true),
+        if (previous != null)
+          _link(context, previous, context.strings.previousApp, isNext: false)
+        else if (!context.isSmall)
+          const SizedBox.shrink(),
+        if (next != null) _link(context, next, context.strings.nextApp, isNext: true),
       ],
     );
   }

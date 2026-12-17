@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/project_store.dart';
+import '../l10n/site_strings.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
@@ -22,6 +23,7 @@ class _ProjectsSectionState extends State<ProjectsSection> {
     final projects = context.watch<ProjectStore>().projects;
     final width = context.screenWidth;
     final isSmall = context.isSmall;
+    final strings = context.strings;
     final columns = width > 960
         ? 3
         : width > 640
@@ -46,11 +48,11 @@ class _ProjectsSectionState extends State<ProjectsSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (projects == null) ...[
-              const Heading('Featured work'),
+              Heading(strings.featuredWork),
               const SizedBox(height: 400, child: Center(child: CircularProgressIndicator())),
             ],
             if (featured.isNotEmpty) ...[
-              const Reveal(child: Heading('Featured work')),
+              Reveal(child: Heading(strings.featuredWork)),
               const SizedBox(height: 36),
               EqualHeightGrid(
                 columns: columns,
@@ -62,14 +64,18 @@ class _ProjectsSectionState extends State<ProjectsSection> {
             ],
             if (more.isNotEmpty) ...[
               if (featured.isNotEmpty) SizedBox(height: isSmall ? 64 : 88),
-              Heading(featured.isEmpty ? 'Apps I\'ve built' : '${more.length} more app${more.length == 1 ? '' : 's'}'),
+              Heading(featured.isEmpty ? strings.appsIveBuilt : strings.moreAppsCount(more.length)),
               const SizedBox(height: 24),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final option in [null, ...categories])
-                    ChoicePill(label: option ?? 'All', selected: option == category, onTap: () => setState(() => _category = option)),
+                    ChoicePill(
+                      label: option == null ? strings.all : strings.category(option),
+                      selected: option == category,
+                      onTap: () => setState(() => _category = option),
+                    ),
                 ],
               ),
               const SizedBox(height: 36),
@@ -143,7 +149,13 @@ class _ShelfItem extends StatelessWidget {
                         if (project.isLive) ...[const SizedBox(width: 8), const LiveBadge(size: 11)],
                       ],
                     ),
-                    Text(project.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13.8, colors.slate, height: 1.4)),
+                    Text(
+                      context.strings.summary(project),
+                      textDirection: directionOf(context.strings.summary(project)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: sans(13.8, colors.slate, height: 1.4),
+                    ),
                   ],
                 ),
               ),
@@ -199,7 +211,7 @@ class _FeaturedCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (project.isLive) const Positioned(top: 14, left: 14, child: LiveBadge(size: 13.5)),
+                    if (project.isLive) const PositionedDirectional(top: 14, start: 14, child: LiveBadge(size: 13.5)),
                     Positioned(
                       left: 14,
                       right: 14,
@@ -209,16 +221,16 @@ class _FeaturedCard extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           if (project.isInProgress)
-                            const Pill(
-                              'In progress',
+                            Pill(
+                              context.strings.inProgress,
                               size: 11.5,
                               weight: FontWeight.w600,
-                              color: Color(0xFF92400E),
-                              background: Color(0xFFFEF3C7),
+                              color: const Color(0xFF92400E),
+                              background: const Color(0xFFFEF3C7),
                             ),
                           for (final store in project.stores)
                             Pill(
-                              store.label,
+                              context.strings.storeLabel(store),
                               size: 11.5,
                               weight: FontWeight.w600,
                               background: colors.surface,
@@ -238,11 +250,15 @@ class _FeaturedCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(project.category, style: sans(14, colors.slate)),
+                Text(context.strings.category(project.category), style: sans(14, colors.slate)),
                 const SizedBox(height: 4),
                 Text(project.name, style: display(23, colors.ink, height: 1.3)),
                 const SizedBox(height: 6),
-                Text(project.summary, style: sans(16, colors.slate, height: 1.6)),
+                Text(
+                  context.strings.summary(project),
+                  textDirection: directionOf(context.strings.summary(project)),
+                  style: sans(16, colors.slate, height: 1.6),
+                ),
                 const SizedBox(height: 12),
                 Text(project.techStack.take(4).join(', '), style: sans(13.6, colors.slate)),
               ],

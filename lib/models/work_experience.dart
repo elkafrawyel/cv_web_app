@@ -11,6 +11,9 @@ class WorkExperience {
   final List<String> responsibilities;
   final List<String> technologies;
 
+  /// [description] and [responsibilities] in Arabic, for the Arabic site.
+  final ({String description, List<String> responsibilities})? arabic;
+
   const WorkExperience({
     required this.company,
     required this.position,
@@ -19,6 +22,7 @@ class WorkExperience {
     required this.description,
     required this.responsibilities,
     required this.technologies,
+    this.arabic,
   });
 
   bool get isCurrent => period.endsWith('Present');
@@ -27,16 +31,14 @@ class WorkExperience {
 
   int? get startYear => _parseDate(_bounds.first)?.year;
 
-  /// Time in the role, e.g. "1 yr 3 mos".
-  String? get tenure {
+  /// Time in the role.
+  ({int years, int months})? get span {
     final start = _parseDate(_bounds.first);
     final end = isCurrent ? DateTime.now() : _parseDate(_bounds.last);
     if (start == null || end == null) return null;
 
     final months = ((end.year - start.year) * 12 + end.month - start.month).clamp(1, 1200);
-    final years = months ~/ 12;
-    final rest = months % 12;
-    return [if (years > 0) '$years yr${years > 1 ? 's' : ''}', if (rest > 0) '$rest mo${rest > 1 ? 's' : ''}'].join(' ');
+    return (years: months ~/ 12, months: months % 12);
   }
 
   static DateTime? _parseDate(String value) {

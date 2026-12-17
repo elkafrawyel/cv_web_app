@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/profile.dart';
+import '../l10n/site_strings.dart';
 import '../models/lead.dart';
 import '../theme/app_theme.dart';
 import '../utils/launch.dart';
@@ -52,8 +53,6 @@ class _LeadFormState extends State<LeadForm> {
     super.dispose();
   }
 
-  static String _opening(String project) => 'I saw "$project" in your work and want something similar. ';
-
   void _onNavigate() {
     if (_navigator.target != SiteSection.contact) return;
     if (_navigator.hiring) {
@@ -73,8 +72,10 @@ class _LeadFormState extends State<LeadForm> {
     if (project == null || project == _projectName) return;
     final previous = _projectName;
     _projectName = project;
-    if (_message.text.isEmpty || (previous != null && _message.text == _opening(previous))) {
-      _message.text = _opening(project);
+    // In either language, since the visitor may have switched since
+    final untouched = previous != null && [SiteStrings.english, SiteStrings.arabic].any((s) => _message.text == s.opening(previous));
+    if (_message.text.isEmpty || untouched) {
+      _message.text = context.strings.opening(project);
     }
     if (_state == _SendState.sent) setState(() => _state = _SendState.editing);
   }
@@ -167,15 +168,11 @@ class _LeadFormState extends State<LeadForm> {
             child: Icon(Icons.check_rounded, color: colors.live, size: 36),
           ),
           const SizedBox(height: 18),
-          const Heading('Request sent', size: 25),
+          Heading(context.strings.requestSent, size: 25),
           const SizedBox(height: 10),
-          Text(
-            'Thank you. I\'ll reply to ${_email.text.trim()}, usually within a day.',
-            textAlign: TextAlign.center,
-            style: sans(16, colors.slate),
-          ),
+          Text(context.strings.thanks(_email.text.trim()), textAlign: TextAlign.center, style: sans(16, colors.slate)),
           const SizedBox(height: 24),
-          OutlinedButton(focusNode: _confirmationFocus, onPressed: _reset, child: const Text('Send another request')),
+          OutlinedButton(focusNode: _confirmationFocus, onPressed: _reset, child: Text(context.strings.sendAnother)),
         ],
       ),
     ),
@@ -183,6 +180,7 @@ class _LeadFormState extends State<LeadForm> {
 
   Widget _buildForm(AppColors colors) {
     final sending = _state == _SendState.sending;
+    final strings = context.strings;
 
     final submit = FilledButton(
       // Stays enabled while sending so it keeps the focus; _submit ignores repeated taps
@@ -193,9 +191,9 @@ class _LeadFormState extends State<LeadForm> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: sans(16.8, colors.onButton, weight: FontWeight.w600),
       ),
-      child: Text(sending ? 'Sending…' : 'Send request'),
+      child: Text(sending ? strings.sending : strings.sendRequest),
     );
-    final note = Text('Free, no commitment. Your details stay with me.', style: sans(14, colors.slate));
+    final note = Text(strings.freeNote, style: sans(14, colors.slate));
 
     return Form(
       key: _formKey,
@@ -203,55 +201,64 @@ class _LeadFormState extends State<LeadForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _pick('What do you need?', leadNeeds, _need, (value) => _need = value),
+            _pick(strings.whatDoYouNeed, leadNeeds, _need, (value) => _need = value),
             const SizedBox(height: 22),
             if (_isHiring)
-              _pick('Timeline', leadTimelines, _timeline, (value) => _timeline = value)
+              _pick(strings.timeline, leadTimelines, _timeline, (value) => _timeline = value)
             else
               _pair(
-                _pick('Budget', leadBudgets, _budget, (value) => _budget = value),
-                _pick('Timeline', leadTimelines, _timeline, (value) => _timeline = value),
+                _pick(strings.budget, leadBudgets, _budget, (value) => _budget = value),
+                _pick(strings.timeline, leadTimelines, _timeline, (value) => _timeline = value),
               ),
             const SizedBox(height: 22),
             _field(
               'Tell me about it',
+              strings.tellMeAboutIt,
               _message,
               limit: LeadDraft.messageLimit,
               lines: 4,
-              hint: _isHiring
-                  ? 'For example: a senior Flutter role, remote, starting next month.'
-                  : 'For example: a booking app for my clinic, with reminders and online payment.',
-              validator: (value) => value.length < LeadDraft.messageMin ? 'Add a little more detail' : null,
+              hint: _isHiring ? strings.hiringHint : strings.projectHint,
+              validator: (value) => value.length < LeadDraft.messageMin ? strings.addMoreDetail : null,
             ),
             const SizedBox(height: 22),
             _pair(
               _field(
                 'Your name',
+                strings.yourName,
                 _name,
                 limit: LeadDraft.nameLimit,
                 autofill: AutofillHints.name,
-                validator: (value) => value.isEmpty ? 'Enter your name' : null,
+                validator: (value) => value.isEmpty ? strings.enterName : null,
               ),
               _field(
                 'Email',
+                strings.email,
                 _email,
                 limit: LeadDraft.emailLimit,
                 autofill: AutofillHints.email,
                 keyboard: TextInputType.emailAddress,
-                validator: (value) => LeadDraft.isValidEmail(value) ? null : 'Enter an email like name@example.com',
+                validator: (value) => LeadDraft.isValidEmail(value) ? null : strings.enterEmail,
               ),
             ),
             const SizedBox(height: 22),
             _pair(
               _field(
                 'WhatsApp or phone',
+                strings.whatsappOrPhone,
                 _phone,
                 limit: LeadDraft.phoneLimit,
                 optional: true,
                 autofill: AutofillHints.telephoneNumber,
                 keyboard: TextInputType.phone,
               ),
-              _field('Company', _company, limit: LeadDraft.companyLimit, optional: true, autofill: AutofillHints.organizationName),
+              _field(
+                'Company',
+                strings.companyLabel,
+                _company,
+                limit: LeadDraft.companyLimit,
+                optional: true,
+                autofill: AutofillHints.organizationName,
+              ),
             ),
             if (_state == _SendState.failed) ...[const SizedBox(height: 22), _buildFailure(colors)],
             const SizedBox(height: 26),
@@ -281,11 +288,11 @@ class _LeadFormState extends State<LeadForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Your request wasn\'t sent. Try again, or send it on WhatsApp.', style: sans(15, colors.ink)),
+          Text(context.strings.notSent, style: sans(15, colors.ink)),
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => openUrl(context, Profile.whatsappUrl(_buildDraft().toMessage())),
-            child: const Text('Send on WhatsApp'),
+            child: Text(context.strings.sendOnWhatsapp),
           ),
         ],
       ),
@@ -314,7 +321,7 @@ class _LeadFormState extends State<LeadForm> {
         children: [
           for (final option in options)
             ChoicePill(
-              label: option,
+              label: context.strings.leadOption(option),
               selected: option == selected,
               showDot: true,
               // Tapping the chosen answer again clears it
@@ -325,7 +332,9 @@ class _LeadFormState extends State<LeadForm> {
     ],
   );
 
+  /// [id] names the field for tests and stays the same in every language.
   Widget _field(
+    String id,
     String label,
     TextEditingController controller, {
     required int limit,
@@ -344,7 +353,7 @@ class _LeadFormState extends State<LeadForm> {
           child: Text.rich(
             TextSpan(
               text: label,
-              children: [if (optional) TextSpan(text: ' optional', style: sans(15.2, colors.slate))],
+              children: [if (optional) TextSpan(text: ' ${context.strings.optional}', style: sans(15.2, colors.slate))],
             ),
             style: sans(15.2, colors.ink, weight: FontWeight.w600),
           ),
@@ -353,7 +362,7 @@ class _LeadFormState extends State<LeadForm> {
         Semantics(
           label: label,
           child: TextFormField(
-            key: ValueKey(label),
+            key: ValueKey(id),
             controller: controller,
             readOnly: _state == _SendState.sending,
             maxLength: limit,
@@ -361,6 +370,8 @@ class _LeadFormState extends State<LeadForm> {
             maxLines: lines == 1 ? 1 : lines + 6,
             autofillHints: autofill == null ? null : [autofill],
             keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
+            // Addresses and numbers are typed left to right on the Arabic page too
+            textDirection: keyboard == TextInputType.emailAddress || keyboard == TextInputType.phone ? TextDirection.ltr : null,
             textInputAction: lines > 1 ? TextInputAction.newline : TextInputAction.next,
             style: sans(16, colors.ink),
             decoration: InputDecoration(hintText: hint, hintMaxLines: 3, counterText: ''),

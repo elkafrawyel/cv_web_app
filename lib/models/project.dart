@@ -33,6 +33,10 @@ class Project {
 
   /// See [ProjectDescription] for the format.
   final String description;
+
+  /// [summary] and [description] for the Arabic site. Empty until written, and the English shows instead.
+  final String summaryAr;
+  final String descriptionAr;
   final String colorHex;
   final List<String> links;
 
@@ -60,6 +64,8 @@ class Project {
     required this.platform,
     required this.summary,
     required this.description,
+    this.summaryAr = '',
+    this.descriptionAr = '',
     required this.colorHex,
     this.links = const [],
     this.screenshots = const [],
@@ -79,6 +85,8 @@ class Project {
     platform: json['platform'] as String? ?? projectPlatforms.first,
     summary: json['summary'] as String? ?? '',
     description: json['description'] as String? ?? '',
+    summaryAr: json['summaryAr'] as String? ?? '',
+    descriptionAr: json['descriptionAr'] as String? ?? '',
     colorHex: json['color'] as String? ?? '#2563EB',
     links: List<String>.from(json['links'] as List? ?? const []),
     screenshots: List<String>.from(json['screenshots'] as List? ?? const []),
@@ -96,6 +104,8 @@ class Project {
     'platform': platform,
     'summary': summary,
     'description': description,
+    'summaryAr': summaryAr,
+    'descriptionAr': descriptionAr,
     'color': colorHex,
     'links': links,
     'screenshots': screenshots,
@@ -107,13 +117,15 @@ class Project {
     'order': order,
   };
 
-  Project copyWith({String? description, List<String>? screenshots}) => Project(
+  Project copyWith({String? description, String? summaryAr, String? descriptionAr, List<String>? screenshots}) => Project(
     id: id,
     name: name,
     category: category,
     platform: platform,
     summary: summary,
     description: description ?? this.description,
+    summaryAr: summaryAr ?? this.summaryAr,
+    descriptionAr: descriptionAr ?? this.descriptionAr,
     colorHex: colorHex,
     links: links,
     screenshots: screenshots ?? this.screenshots,
@@ -128,6 +140,14 @@ class Project {
   late final Color color = parseHexColor(colorHex);
 
   late final ProjectDescription details = ProjectDescription.parse(description);
+
+  late final ProjectDescription _arabicDetails = ProjectDescription.parse(descriptionAr);
+
+  /// The summary in Arabic when there is one.
+  String summaryIn({required bool arabic}) => arabic && summaryAr.trim().isNotEmpty ? summaryAr : summary;
+
+  /// The description in Arabic when there is one.
+  ProjectDescription detailsIn({required bool arabic}) => arabic && descriptionAr.trim().isNotEmpty ? _arabicDetails : details;
 
   late final List<ProjectLink> stores = links.map(ProjectLink.new).toList();
 

@@ -28,16 +28,21 @@ class ProjectStore extends ChangeNotifier {
   Project? find(String id) => _projects?.where((project) => project.id == id).firstOrNull;
 
   /// Fills an online project from the version built into the site: its screenshots when it has none,
-  /// and its description when that is the fuller one, as records imported earlier hold shorter text.
+  /// its description when that is the fuller one, as records imported earlier hold shorter text,
+  /// and its Arabic text until some is written in the dashboard.
   Project _withBuiltIn(Project project) {
     final builtIn = fallback.where((p) => p.id == project.id).firstOrNull;
     if (builtIn == null) return project;
     final needsScreenshots = project.screenshots.isEmpty && builtIn.screenshots.isNotEmpty;
     final needsDescription = builtIn.description.trim().length > project.description.trim().length;
-    if (!needsScreenshots && !needsDescription) return project;
+    final needsArabicSummary = project.summaryAr.trim().isEmpty && builtIn.summaryAr.isNotEmpty;
+    final needsArabicDescription = project.descriptionAr.trim().isEmpty && builtIn.descriptionAr.isNotEmpty;
+    if (!needsScreenshots && !needsDescription && !needsArabicSummary && !needsArabicDescription) return project;
     return project.copyWith(
       screenshots: needsScreenshots ? builtIn.screenshots : null,
       description: needsDescription ? builtIn.description : null,
+      summaryAr: needsArabicSummary ? builtIn.summaryAr : null,
+      descriptionAr: needsArabicDescription ? builtIn.descriptionAr : null,
     );
   }
 

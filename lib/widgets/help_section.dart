@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../l10n/site_strings.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'reveal.dart';
@@ -11,28 +12,9 @@ class HelpSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final width = context.screenWidth;
-    final services = [
-      (
-        _build,
-        'Build your app from scratch',
-        'One Flutter codebase for Android and iOS, from the first screens to the store listing. Maps, payments, offline mode and push notifications are things I\'ve shipped many times.',
-      ),
-      (
-        _store,
-        'Websites and online stores',
-        'A fast website for your business, or a full online store with a product catalog, cart, online payment and an admin panel to manage your orders.',
-      ),
-      (
-        _fix,
-        'Fix bugs and rescue apps',
-        'Crashes, slow screens, broken features or a store rejection? I track down the cause, fix it properly and keep your app shipping, in Flutter or native Android.',
-      ),
-      (
-        _team,
-        'Join your team',
-        'Need a senior Flutter developer for a while? I\'ve led teams, reviewed code and mentored juniors at agencies and product companies.',
-      ),
-    ];
+    final strings = context.strings;
+    final drawings = [_build, _store, _fix, _team];
+    final services = [for (final (index, (title, text)) in strings.services.indexed) (drawings[index], title, text)];
 
     return Padding(
       padding: EdgeInsets.only(top: context.isSmall ? 72 : 96),
@@ -40,7 +22,7 @@ class HelpSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Reveal(child: Heading('How I can help')),
+            Reveal(child: Heading(strings.howICanHelp)),
             const SizedBox(height: 36),
             EqualHeightGrid(
               columns: width > 1100

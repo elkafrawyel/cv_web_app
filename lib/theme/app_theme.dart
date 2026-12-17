@@ -228,7 +228,11 @@ Color onBrand(Color background) {
 /// Like CSS color-mix: [amount] of [color] over [base].
 Color mix(Color color, double amount, Color base) => Color.lerp(base, color, amount)!;
 
-/// Loads the fonts before the first frame, so text doesn't change shape right after it appears.
+/// Set while the site is in Arabic: the Latin fonts have no Arabic letters, so Arabic text falls back to
+/// IBM Plex Sans Arabic in body text and Cairo in headings. Latin words on the Arabic page keep their usual fonts.
+bool useArabicFonts = false;
+
+/// Loads the fonts before they're shown, so text doesn't change shape right after it appears.
 Future<void> loadFonts() async {
   for (final weight in const [FontWeight.w400, FontWeight.w500, FontWeight.w600, FontWeight.w700]) {
     sans(16, _ink, weight: weight);
@@ -241,13 +245,28 @@ Future<void> loadFonts() async {
 
 // These load the exact weight; `copyWith(fontWeight:)` on a google_fonts style would fake the bold.
 
-TextStyle sans(double size, Color color, {FontWeight weight = FontWeight.w400, double height = 1.5}) =>
-    GoogleFonts.instrumentSans(fontSize: size, color: color, fontWeight: weight, height: height, letterSpacing: 0);
+TextStyle sans(double size, Color color, {FontWeight weight = FontWeight.w400, double height = 1.5}) {
+  final style = GoogleFonts.instrumentSans(fontSize: size, color: color, fontWeight: weight, height: height, letterSpacing: 0);
+  if (!useArabicFonts) return style;
+  return style.copyWith(fontFamilyFallback: [GoogleFonts.ibmPlexSansArabic(fontWeight: weight).fontFamily!]);
+}
 
-TextStyle display(double size, Color color, {FontWeight weight = FontWeight.w700, double height = 1.1}) => GoogleFonts.bricolageGrotesque(
-  fontSize: size,
-  color: color,
-  fontWeight: weight,
-  height: height,
-  letterSpacing: size * (size > 36 ? -0.03 : -0.015),
-);
+TextStyle display(double size, Color color, {FontWeight weight = FontWeight.w700, double height = 1.1}) {
+  if (useArabicFonts) {
+    // Arabic letters join up, so no tightened spacing, and they need taller lines
+    return GoogleFonts.bricolageGrotesque(
+      fontSize: size,
+      color: color,
+      fontWeight: weight,
+      height: height < 1.4 ? height + 0.25 : height,
+      letterSpacing: 0,
+    ).copyWith(fontFamilyFallback: [GoogleFonts.cairo(fontWeight: weight).fontFamily!]);
+  }
+  return GoogleFonts.bricolageGrotesque(
+    fontSize: size,
+    color: color,
+    fontWeight: weight,
+    height: height,
+    letterSpacing: size * (size > 36 ? -0.03 : -0.015),
+  );
+}

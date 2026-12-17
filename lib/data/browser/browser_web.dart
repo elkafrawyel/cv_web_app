@@ -24,3 +24,5 @@ bool markedThisSession(String key) {
   }
   return false;
 }
+
+void setDocumentLanguage(String code) => web.document.documentElement?.setAttribute('lang', code);
